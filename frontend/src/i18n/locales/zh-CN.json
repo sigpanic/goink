@@ -1379,7 +1379,17 @@
     "command": "指令",
     "permanent": "常驻",
     "smart": "智能",
-    "noOutline": "暂无大纲"
+    "noOutline": "暂无大纲",
+    "contextMenu": {
+      "undo": "撤销",
+      "redo": "重做",
+      "cut": "剪切",
+      "copy": "复制",
+      "paste": "粘贴",
+      "selectAll": "全选",
+      "copyFailed": "复制失败，请检查系统剪贴板权限。",
+      "pasteFailed": "粘贴失败，请检查系统剪贴板权限。"
+    }
   },
   "tools": {
     "groups": {

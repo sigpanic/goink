@@ -1416,7 +1416,17 @@
     "command": "Command",
     "permanent": "Permanent",
     "smart": "Smart",
-    "noOutline": "No outline yet"
+    "noOutline": "No outline yet",
+    "contextMenu": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "selectAll": "Select All",
+      "copyFailed": "Copy failed. Check the system clipboard permission.",
+      "pasteFailed": "Paste failed. Check the system clipboard permission."
+    }
   },
   "tools": {
     "groups": {

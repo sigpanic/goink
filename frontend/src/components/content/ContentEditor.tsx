@@ -1,6 +1,8 @@
 import { useCallback } from "react";
 import type { OnMount } from "@monaco-editor/react";
 import Editor from "@/components/shared/MonacoEditor";
+import EditorContextMenu from "./context-menu/EditorContextMenu";
+import { useEditorContextMenu } from "./context-menu/useEditorContextMenu";
 import { useEditorTabsStore } from "./useEditorTabsStore";
 
 interface Props {
@@ -23,8 +25,11 @@ export default function ContentEditor({
   editorTheme,
   positionKey,
 }: Props) {
+  const { menu, closeMenu, attach } = useEditorContextMenu();
+
   const handleMount: OnMount = useCallback(
     (editor, monaco) => {
+      attach(editor, monaco);
       if (positionKey) {
         const saved =
           useEditorTabsStore.getState().positions[positionKey]?.viewState;
@@ -62,39 +67,52 @@ export default function ContentEditor({
       }
       onMount(editor, monaco);
     },
-    [positionKey, onMount],
+    [attach, positionKey, onMount],
   );
 
   return (
-    <Editor
-      height="100%"
-      language="plaintext"
-      theme={editorTheme ?? "light"}
-      value={value}
-      onChange={onChange}
-      onMount={handleMount}
-      options={{
-        minimap: { enabled: false },
-        lineNumbers: "on",
-        scrollBeyondLastLine: false,
-        fontSize: 17,
-        lineHeight: 30,
-        fontFamily: "'Noto Serif SC', 'Source Han Serif SC', serif",
-        wordWrap: "on",
-        automaticLayout: true,
-        renderLineHighlight: "line",
-        cursorSmoothCaretAnimation: "on",
-        smoothScrolling: true,
-        mouseWheelZoom: true,
-        unicodeHighlight: {
-          nonBasicASCII: false,
-          ambiguousCharacters: false,
-          invisibleCharacters: false,
-        },
-        suggestOnTriggerCharacters: false,
-        quickSuggestions: false,
-        wordBasedSuggestions: "off",
-      }}
-    />
+    <>
+      <Editor
+        height="100%"
+        language="plaintext"
+        theme={editorTheme ?? "light"}
+        value={value}
+        onChange={onChange}
+        onMount={handleMount}
+        options={{
+          minimap: { enabled: false },
+          lineNumbers: "on",
+          scrollBeyondLastLine: false,
+          fontSize: 17,
+          lineHeight: 30,
+          fontFamily: "'Noto Serif SC', 'Source Han Serif SC', serif",
+          wordWrap: "on",
+          automaticLayout: true,
+          renderLineHighlight: "line",
+          cursorSmoothCaretAnimation: "on",
+          smoothScrolling: true,
+          mouseWheelZoom: true,
+          // 使用自绘右键菜单（见 context-menu），关掉 Monaco 自带菜单；
+          // Monaco 仍会在右键时聚焦编辑器并把光标移到点击位置。
+          contextmenu: false,
+          unicodeHighlight: {
+            nonBasicASCII: false,
+            ambiguousCharacters: false,
+            invisibleCharacters: false,
+          },
+          suggestOnTriggerCharacters: false,
+          quickSuggestions: false,
+          wordBasedSuggestions: "off",
+        }}
+      />
+      {menu && (
+        <EditorContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menu.items}
+          onClose={closeMenu}
+        />
+      )}
+    </>
   );
 }
