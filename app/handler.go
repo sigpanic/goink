@@ -340,7 +340,8 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 		deletion.For(deletion.EntityChapter, a.reader.ChapterDeletionBlockers),
 		deletion.For(deletion.EntityChapter, a.character.ChapterDeletionBlockers),
 	)
-	a.chapterService = chapter.NewService(a.chapter, a.volume, chapterDeletionGuard, a.logger,
+	a.chapterService = chapter.NewService(a.chapter, a.volume, chapterDeletionGuard,
+		[]chapter.ReferenceCleaner{a.timeline, a.storyarc, a.reader, a.character}, a.logger,
 		func() chapter.ChapterChunkCleaner {
 			vectorStore := a.vectorStore.Load()
 			if vectorStore == nil {

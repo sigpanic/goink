@@ -225,6 +225,28 @@ func (s *Store) GetBreakpoint(ctx context.Context, arcID int64) (before []ArcNod
 	return before, pendings, nil
 }
 
+// ClearChapterReferences 解除指定章节在故事弧节点中的引用，保留节点本身。
+// actual_chapter_id 置空；已完成状态回退为 pending。
+func (s *Store) ClearChapterReferences(ctx context.Context, tx *gorm.DB, novelID, chapterID int64) error {
+	db := s.DB
+	if tx != nil {
+		db = tx
+	}
+	db = db.WithContext(ctx)
+
+	if err := db.Model(&ArcNode{}).
+		Where("novel_id = ? AND actual_chapter_id = ? AND status = ?", novelID, chapterID, "completed").
+		Update("status", "pending").Error; err != nil {
+		return fmt.Errorf("storyarc store: revert completed node status: %w", err)
+	}
+	if err := db.Model(&ArcNode{}).
+		Where("novel_id = ? AND actual_chapter_id = ?", novelID, chapterID).
+		Update("actual_chapter_id", nil).Error; err != nil {
+		return fmt.Errorf("storyarc store: clear actual chapter reference: %w", err)
+	}
+	return nil
+}
+
 // ChapterDeletionBlockers 返回实际发生在指定章节的故事弧节点。
 func (s *Store) ChapterDeletionBlockers(ctx context.Context, novelID, chapterID int64) ([]deletion.Blocker, error) {
 	var nodes []ArcNode

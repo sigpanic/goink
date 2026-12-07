@@ -168,6 +168,21 @@ func (s *Store) Deactivate(ctx context.Context, relationID int64) error {
 	return nil
 }
 
+// ClearChapterReferences 解除指定章节在角色关系中的引用，保留关系历史与 is_current 状态。
+func (s *Store) ClearChapterReferences(ctx context.Context, tx *gorm.DB, novelID, chapterID int64) error {
+	db := s.DB
+	if tx != nil {
+		db = tx
+	}
+	if err := db.WithContext(ctx).
+		Model(&CharacterRelation{}).
+		Where("novel_id = ? AND chapter_id = ?", novelID, chapterID).
+		Update("chapter_id", nil).Error; err != nil {
+		return fmt.Errorf("character store: clear chapter reference: %w", err)
+	}
+	return nil
+}
+
 // ChapterDeletionBlockers 返回关联到指定章节的角色关系历史。
 func (s *Store) ChapterDeletionBlockers(ctx context.Context, novelID, chapterID int64) ([]deletion.Blocker, error) {
 	var relations []CharacterRelation

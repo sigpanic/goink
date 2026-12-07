@@ -158,7 +158,8 @@ func setupTestApp(t *testing.T) *App {
 		deletion.For(deletion.EntityChapter, readerStore.ChapterDeletionBlockers),
 		deletion.For(deletion.EntityChapter, characterStore.ChapterDeletionBlockers),
 	)
-	app.chapterService = chapter.NewService(chapterStore, volumeStore, chapterDeletionGuard, logger, nil, nil)
+	app.chapterService = chapter.NewService(chapterStore, volumeStore, chapterDeletionGuard,
+		[]chapter.ReferenceCleaner{timelineStore, storyarcStore, readerStore, characterStore}, logger, nil, nil)
 
 	return app
 }

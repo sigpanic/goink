@@ -164,3 +164,76 @@ func TestDeleteChapterRollsBackRecordWhenFileCleanupFails(t *testing.T) {
 	_, err = app.chapter.GetByID(app.ctx, nil, novel.ID, ch.ID)
 	require.NoError(t, err)
 }
+
+func TestForceDeleteChapterDetachesReferences(t *testing.T) {
+	app := setupTestApp(t)
+	novel := createTestNovel(t, app)
+	ch := createTestChapter(t, app, novel.ID)
+	chapterID := ch.ID
+	require.NoError(t, git.WriteFile(novel.ID, git.OutlinePath(chapterID), "章节大纲"))
+
+	entry := timeline.TimelineEntry{NovelID: novel.ID, Category: "foreshadowing", Status: "resolved", Title: "伏笔", SourceChapterID: &chapterID, ResolvedChapterID: &chapterID}
+	require.NoError(t, app.db.Create(&entry).Error)
+	node := storyarc.ArcNode{NovelID: novel.ID, StoryArcID: 1, Title: "节点", ActualChapterID: &chapterID, Status: "completed"}
+	require.NoError(t, app.db.Create(&node).Error)
+	perspective := reader.ReaderPerspective{NovelID: novel.ID, Type: reader.TypeKnown, Content: "认知", PlantedChapterID: &chapterID, RevealedChapterID: &chapterID}
+	require.NoError(t, app.db.Create(&perspective).Error)
+	relation := character.CharacterRelation{NovelID: novel.ID, SourceCharacterID: 1, TargetCharacterID: 2, RelationDescribe: "盟友", ChapterID: &chapterID, IsCurrent: true}
+	require.NoError(t, app.db.Create(&relation).Error)
+
+	result, err := app.ForceDeleteChapter(novel.ID, chapterID)
+	require.NoError(t, err)
+	assert.True(t, result.Deleted)
+	assert.Empty(t, result.References)
+
+	_, err = app.chapter.GetByID(app.ctx, nil, novel.ID, chapterID)
+	require.Error(t, err)
+	for _, path := range []string{git.ChapterPath(chapterID), git.OutlinePath(chapterID)} {
+		_, err = git.ReadFile(novel.ID, path)
+		assert.True(t, errors.Is(err, os.ErrNotExist), "path %s: err = %v, want os.ErrNotExist", path, err)
+	}
+
+	require.NoError(t, app.db.First(&entry, entry.ID).Error)
+	assert.Nil(t, entry.SourceChapterID)
+	assert.Nil(t, entry.ResolvedChapterID)
+	assert.Equal(t, "pending", entry.Status)
+
+	require.NoError(t, app.db.First(&node, node.ID).Error)
+	assert.Nil(t, node.ActualChapterID)
+	assert.Equal(t, "pending", node.Status)
+
+	require.NoError(t, app.db.First(&perspective, perspective.ID).Error)
+	assert.Nil(t, perspective.PlantedChapterID)
+	assert.Nil(t, perspective.RevealedChapterID)
+
+	require.NoError(t, app.db.First(&relation, relation.ID).Error)
+	assert.Nil(t, relation.ChapterID)
+	assert.True(t, relation.IsCurrent)
+}
+
+func TestForceDeleteChapterRollsBackReferencesWhenFileCleanupFails(t *testing.T) {
+	app := setupTestApp(t)
+	novel := createTestNovel(t, app)
+	ch := createTestChapter(t, app, novel.ID)
+	chapterID := ch.ID
+
+	entry := timeline.TimelineEntry{NovelID: novel.ID, Category: "foreshadowing", Status: "resolved", Title: "伏笔", SourceChapterID: &chapterID, ResolvedChapterID: &chapterID}
+	require.NoError(t, app.db.Create(&entry).Error)
+
+	outlinePath, err := git.ResolvePath(git.OutlinePath(chapterID), novel.ID)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(outlinePath, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(outlinePath, "blocked"), []byte("blocked"), 0o644))
+
+	_, err = app.ForceDeleteChapter(novel.ID, chapterID)
+	require.Error(t, err)
+
+	_, err = app.chapter.GetByID(app.ctx, nil, novel.ID, chapterID)
+	require.NoError(t, err)
+	require.NoError(t, app.db.First(&entry, entry.ID).Error)
+	require.NotNil(t, entry.SourceChapterID)
+	assert.Equal(t, chapterID, *entry.SourceChapterID)
+	require.NotNil(t, entry.ResolvedChapterID)
+	assert.Equal(t, chapterID, *entry.ResolvedChapterID)
+	assert.Equal(t, "resolved", entry.Status)
+}

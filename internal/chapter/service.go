@@ -22,6 +22,11 @@ type ChapterCacheInvalidator interface {
 	DeleteCachedChapter(novelID, chapterID int64)
 }
 
+// ReferenceCleaner 在删除章节时解除其它领域记录对该章节的引用。
+type ReferenceCleaner interface {
+	ClearChapterReferences(ctx context.Context, tx *gorm.DB, novelID, chapterID int64) error
+}
+
 // DeleteResult 描述章节删除的结果。References 非空时 Deleted 为 false。
 type DeleteResult struct {
 	Deleted    bool               `json:"deleted"`
@@ -30,25 +35,28 @@ type DeleteResult struct {
 
 // Service 编排章节用例涉及的数据库、Git 文件与派生数据生命周期。
 type Service struct {
-	store         *Store
-	volumes       *volume.Store
-	deletionGuard *deletion.Guard
-	logger        *slog.Logger
+	store             *Store
+	volumes           *volume.Store
+	deletionGuard     *deletion.Guard
+	referenceCleaners []ReferenceCleaner
+	logger            *slog.Logger
 
 	chunkCleaner     func() ChapterChunkCleaner
 	cacheInvalidator func() ChapterCacheInvalidator
 }
 
 // NewService 创建章节领域服务。provider 允许可选基础设施在运行时延迟初始化。
-func NewService(store *Store, volumes *volume.Store, deletionGuard *deletion.Guard, logger *slog.Logger,
+func NewService(store *Store, volumes *volume.Store, deletionGuard *deletion.Guard,
+	referenceCleaners []ReferenceCleaner, logger *slog.Logger,
 	chunkCleaner func() ChapterChunkCleaner, cacheInvalidator func() ChapterCacheInvalidator) *Service {
 	return &Service{
-		store:            store,
-		volumes:          volumes,
-		deletionGuard:    deletionGuard,
-		logger:           logger,
-		chunkCleaner:     chunkCleaner,
-		cacheInvalidator: cacheInvalidator,
+		store:             store,
+		volumes:           volumes,
+		deletionGuard:     deletionGuard,
+		referenceCleaners: referenceCleaners,
+		logger:            logger,
+		chunkCleaner:      chunkCleaner,
+		cacheInvalidator:  cacheInvalidator,
 	}
 }
 
@@ -118,9 +126,25 @@ func (s *Service) Delete(ctx context.Context, novelID, chapterID int64) (*Delete
 	if len(references) > 0 {
 		return &DeleteResult{References: references}, nil
 	}
+	return s.delete(ctx, novelID, chapterID, false)
+}
+
+// ForceDelete 强制删除章节：先在同一事务内解除其它领域对该章节的引用，再删除章节记录与文件。
+func (s *Service) ForceDelete(ctx context.Context, novelID, chapterID int64) (*DeleteResult, error) {
+	return s.delete(ctx, novelID, chapterID, true)
+}
+
+func (s *Service) delete(ctx context.Context, novelID, chapterID int64, clearReferences bool) (*DeleteResult, error) {
 	// TODO: 如需跨文件系统与数据库的崩溃一致性，可先将文件原子移动到暂存目录，
 	// 待事务提交后再异步删除，并在启动时按 DB 状态恢复或清理暂存文件。
-	err = s.store.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := s.store.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if clearReferences {
+			for _, cleaner := range s.referenceCleaners {
+				if err := cleaner.ClearChapterReferences(ctx, tx, novelID, chapterID); err != nil {
+					return err
+				}
+			}
+		}
 		if err := s.store.Delete(ctx, tx, novelID, chapterID); err != nil {
 			return err
 		}
