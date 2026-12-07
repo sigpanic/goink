@@ -73,16 +73,22 @@ func (p Provider) applyOptions(params *types.CreateModelInteraction, policy, con
 		return fmt.Errorf("temperature configuration is not supported by Gemini Interactions v1")
 	}
 	known := policy.ID != ""
-	thinking := known
+	// 自定义模型没有内置策略；用户显式声明等级时视为能力声明。
+	declared := !known && len(configured.ReasoningLevels) > 0
+	thinking := known || declared
+	levels := policy.ReasoningLevels
 	effort := ""
 	if known && len(policy.ReasoningLevels) > 0 {
 		effort = policy.ReasoningLevels[0]
 		if len(configured.ReasoningLevels) > 0 {
 			effort = configured.ReasoningLevels[0]
 		}
+	} else if declared {
+		levels = configured.ReasoningLevels
+		effort = configured.ReasoningLevels[0]
 	}
 	if opts != nil {
-		if !known && (opts.ThinkingEnabled != nil || opts.ReasoningEffort != nil) {
+		if !thinking && (opts.ThinkingEnabled != nil || opts.ReasoningEffort != nil) {
 			return fmt.Errorf("thinking configuration is not defined for model %q", params.Model)
 		}
 		if opts.ReasoningEffort != nil {
@@ -103,7 +109,7 @@ func (p Provider) applyOptions(params *types.CreateModelInteraction, policy, con
 		}
 	}
 	if thinking {
-		if !slices.Contains(policy.ReasoningLevels, effort) || (len(configured.ReasoningLevels) > 0 && !slices.Contains(configured.ReasoningLevels, effort)) {
+		if !slices.Contains(levels, effort) || (known && len(configured.ReasoningLevels) > 0 && !slices.Contains(configured.ReasoningLevels, effort)) {
 			return fmt.Errorf("unsupported reasoning effort %q for model %q", effort, params.Model)
 		}
 		level, summaries := types.ThinkingLevel(effort), types.ThinkingSummariesAuto

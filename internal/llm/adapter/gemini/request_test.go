@@ -178,6 +178,10 @@ func TestRequestThinkingAndTemperatureOptions(t *testing.T) {
 		{name: "disable conflicts with level", model: "gemini-3.8-flash", opts: adapter.CallOptions{ThinkingEnabled: ptr(false), ReasoningEffort: ptr("low")}, wantError: true},
 		{name: "unknown capability", model: "relay-gemini-3.8-flash", opts: adapter.CallOptions{ThinkingEnabled: ptr(true)}, wantError: true},
 		{name: "unknown effort", model: "relay-model", opts: adapter.CallOptions{ReasoningEffort: ptr("high")}, wantError: true},
+		{name: "declared default", model: "relay-model", levels: []string{"low", "high"}, want: "low"},
+		{name: "declared effort", model: "relay-model", levels: []string{"low", "high"}, opts: adapter.CallOptions{ReasoningEffort: ptr("high")}, want: "high"},
+		{name: "declared unsupported effort", model: "relay-model", levels: []string{"low"}, opts: adapter.CallOptions{ReasoningEffort: ptr("high")}, wantError: true},
+		{name: "declared cannot disable", model: "relay-model", levels: []string{"low"}, opts: adapter.CallOptions{ThinkingEnabled: ptr(false)}, wantError: true},
 		{name: "removed temperature", model: "gemini-3.8-flash", opts: adapter.CallOptions{Temperature: ptr(0.7)}, wantError: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

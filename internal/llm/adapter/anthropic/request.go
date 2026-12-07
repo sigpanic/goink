@@ -78,6 +78,9 @@ func buildTools(tools []adapter.ToolDefinition) ([]sdk.ToolUnionParam, error) {
 	return result, nil
 }
 
+// Anthropic 已定义的 effort 枚举；自定义模型声明等级时也只允许这些值。
+var anthropicEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
 // 已验证的初期能力只覆盖内置的四个精确模型 ID，不根据中转展示名推断。
 // https://platform.claude.com/docs/en/build-with-claude/thinking
 // https://platform.claude.com/docs/en/build-with-claude/effort
@@ -96,7 +99,13 @@ func builtinModelPolicy(model string) (defaultEffort string, canDisable, canForc
 
 func (p Provider) applyOptions(params *sdk.MessageNewParams, model adapter.ModelInfo, opts *adapter.CallOptions) error {
 	effort, canDisable, canForce, known := builtinModelPolicy(params.Model)
+	// 自定义模型没有内置策略；用户显式声明等级时视为能力声明，只放宽 thinking/effort。
+	declared := !known && len(model.ReasoningLevels) > 0
+	thinkingSupported := known || declared
 	if known && len(model.ReasoningLevels) > 0 {
+		effort = model.ReasoningLevels[0]
+	}
+	if declared {
 		effort = model.ReasoningLevels[0]
 	}
 	temperature := p.Temperature
@@ -108,7 +117,7 @@ func (p Provider) applyOptions(params *sdk.MessageNewParams, model adapter.Model
 		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > 1 {
 			return fmt.Errorf("anthropic temperature must be between 0 and 1")
 		}
-		if known {
+		if thinkingSupported {
 			if value != 1 {
 				return fmt.Errorf("model %q does not support a non-default temperature", params.Model)
 			}
@@ -116,9 +125,9 @@ func (p Provider) applyOptions(params *sdk.MessageNewParams, model adapter.Model
 			params.Temperature = sdk.Float(value)
 		}
 	}
-	thinking := known
+	thinking := thinkingSupported
 	if opts != nil {
-		if !known && (opts.ThinkingEnabled != nil || opts.ReasoningEffort != nil) {
+		if !thinkingSupported && (opts.ThinkingEnabled != nil || opts.ReasoningEffort != nil) {
 			return fmt.Errorf("thinking configuration is not defined for model %q", params.Model)
 		}
 		if opts.ReasoningEffort != nil {
@@ -128,15 +137,25 @@ func (p Provider) applyOptions(params *sdk.MessageNewParams, model adapter.Model
 			thinking = *opts.ThinkingEnabled
 		}
 	}
-	if known {
-		levels := []string{"low", "medium", "high", "xhigh", "max"}
-		if !slices.Contains(levels, effort) || (len(model.ReasoningLevels) > 0 && !slices.Contains(model.ReasoningLevels, effort)) {
-			return fmt.Errorf("unsupported reasoning effort %q for model %q", effort, params.Model)
+	if thinkingSupported {
+		if declared {
+			// 自定义模型以用户声明的等级为准，并限制在 Anthropic 已定义的 effort 枚举内。
+			if !slices.Contains(anthropicEfforts, effort) || !slices.Contains(model.ReasoningLevels, effort) {
+				return fmt.Errorf("unsupported reasoning effort %q for model %q", effort, params.Model)
+			}
+		} else {
+			if !slices.Contains(anthropicEfforts, effort) || (len(model.ReasoningLevels) > 0 && !slices.Contains(model.ReasoningLevels, effort)) {
+				return fmt.Errorf("unsupported reasoning effort %q for model %q", effort, params.Model)
+			}
 		}
 		params.OutputConfig.Effort = sdk.OutputConfigEffort(effort)
 		if thinking {
 			params.Thinking.OfAdaptive = &sdk.ThinkingConfigAdaptiveParam{Display: sdk.ThinkingConfigAdaptiveDisplaySummarized}
 		} else {
+			if declared {
+				// 自定义模型是否允许关闭思考未知；默认按不可关闭处理，避免发送未验证的 disabled。
+				return fmt.Errorf("model %q cannot disable thinking", params.Model)
+			}
 			if !canDisable || effort == "xhigh" || effort == "max" {
 				return fmt.Errorf("model %q cannot disable thinking at effort %q", params.Model, effort)
 			}

@@ -148,6 +148,44 @@ it("routes probes by protocol and instance and saves resolved URLs and discovere
   expect(api.TestConnection).toHaveBeenCalledTimes(4);
 });
 
+it("configures and edits reasoning levels for a custom model", async () => {
+  stored.providers = [stored.providers[0]];
+  const user = setup();
+  await screen.findByRole("button", { name: "Chat" });
+
+  await user.click(screen.getByRole("button", { name: "settings.add" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "settings.modelId" }), {
+    target: { value: "reasoner" },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "common.name" }), {
+    target: { value: "Reasoner" },
+  });
+  await user.click(
+    screen.getByRole("checkbox", { name: "chat.highReasoning" }),
+  );
+  await user.click(screen.getByRole("checkbox", { name: "chat.maxReasoning" }));
+  await user.click(screen.getByRole("button", { name: "common.confirm" }));
+
+  await user.click(
+    screen.getByRole("button", { name: "common.edit Reasoner" }),
+  );
+  await user.click(
+    screen.getByRole("checkbox", { name: "chat.highReasoning" }),
+  );
+  await user.click(screen.getByRole("button", { name: "common.confirm" }));
+
+  await user.click(screen.getByRole("button", { name: "settings.saveConfig" }));
+  await waitFor(() => expect(api.SaveLLMConfig).toHaveBeenCalledTimes(1));
+  const saved: llm.LLMConfigView = api.SaveLLMConfig.mock.calls[0][0];
+  expect(saved.providers[0].custom_models).toEqual([
+    expect.objectContaining({
+      id: "reasoner",
+      supports_thinking: true,
+      reasoning_levels: ["max"],
+    }),
+  ]);
+});
+
 it("saves URL changes and an unset temperature without requiring an API key or probing", async () => {
   stored.providers = [stored.providers[0]];
   stored.providers[0].api_key = "";

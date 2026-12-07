@@ -74,15 +74,22 @@ func (p Provider) buildRequest(req adapter.Request) (responses.ResponseNewParams
 }
 
 func (p Provider) applyOptions(params *responses.ResponseNewParams, policy, configured adapter.ModelInfo, opts *adapter.CallOptions) error {
+	policyLevels := policy.ReasoningLevels
+	configuredLevels := configured.ReasoningLevels
+	// 自定义模型没有内置策略；用户显式声明等级时视为能力声明。
+	levels := policyLevels
+	if len(levels) == 0 {
+		levels = configuredLevels
+	}
 	effort := ""
-	if len(policy.ReasoningLevels) > 0 {
-		effort = policy.ReasoningLevels[0]
-		if len(configured.ReasoningLevels) > 0 {
-			effort = configured.ReasoningLevels[0]
+	if len(levels) > 0 {
+		effort = levels[0]
+		if len(policyLevels) > 0 && len(configuredLevels) > 0 {
+			effort = configuredLevels[0]
 		}
 	}
 	if opts != nil {
-		if len(policy.ReasoningLevels) == 0 && (opts.ThinkingEnabled != nil || opts.ReasoningEffort != nil) {
+		if len(levels) == 0 && (opts.ThinkingEnabled != nil || opts.ReasoningEffort != nil) {
 			return fmt.Errorf("reasoning configuration is not defined for model %q", params.Model)
 		}
 		if opts.ReasoningEffort != nil {
@@ -98,11 +105,11 @@ func (p Provider) applyOptions(params *responses.ResponseNewParams, policy, conf
 				if opts.ReasoningEffort != nil {
 					return fmt.Errorf("enabled thinking conflicts with reasoning effort none")
 				}
-				levels := policy.ReasoningLevels
-				if len(configured.ReasoningLevels) > 0 {
-					levels = configured.ReasoningLevels
+				thinkingLevels := policyLevels
+				if len(configuredLevels) > 0 {
+					thinkingLevels = configuredLevels
 				}
-				for _, level := range levels {
+				for _, level := range thinkingLevels {
 					if level != "none" {
 						effort = level
 						break
@@ -114,9 +121,9 @@ func (p Provider) applyOptions(params *responses.ResponseNewParams, policy, conf
 			}
 		}
 	}
-	if len(policy.ReasoningLevels) > 0 {
-		if !slices.Contains(policy.ReasoningLevels, effort) ||
-			(len(configured.ReasoningLevels) > 0 && !slices.Contains(configured.ReasoningLevels, effort)) {
+	if len(levels) > 0 {
+		if !slices.Contains(levels, effort) ||
+			(len(configuredLevels) > 0 && !slices.Contains(configuredLevels, effort)) {
 			return fmt.Errorf("unsupported reasoning effort %q for model %q", effort, params.Model)
 		}
 		params.Reasoning.Effort = shared.ReasoningEffort(effort)
