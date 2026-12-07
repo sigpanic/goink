@@ -15,7 +15,7 @@ description: 发布新版本：手动建中文 release（gh 一步完成建 tag 
 - 向用户展示提交列表，确认是否全部应发布
 - 确认版本号：参照上一个 tag 格式递增（例 `v1.1.1` → `v1.2.0`）
 - 确认 `origin/master` 已包含所有待发布提交
-- 编写 release notes 前，用 `git log <上一个 tag>..master --format=full` 读取每个提交的完整 body，并查看各提交 `Refs #NN` 指向的 issue（`gh issue view NN --comments`）作为上下文，据此区分「修复上个版本已存在的问题」与「版本内迭代」，不要只看 oneline 标题
+- 编写 release notes 前，用 `git log <上一个 tag>..master --format=full` 读取每个提交的完整 body，并查看各提交 `Refs #NN` 指向的 issue（`gh issue view NN --comments`）作为上下文，据此区分「修复上个版本已存在的问题」与「版本内迭代」，不要只看 oneline 标题。一个 PR 可能捆绑多个不相关改动，PR 描述里的 `Refs #NN` 往往只对应其中一个提交的改动；提交描述里的 `Refs` 也要逐条核对。不要把 issue 编号机械地挂到该 PR 的所有变化上，必须按 issue 内容确认归属，再把编号写到真正相关的那条 notes 后面
 
 ## 2. 提 PR 并合并（仅当发布分支领先 master）
 
@@ -58,7 +58,14 @@ description: 发布新版本：手动建中文 release（gh 一步完成建 tag 
 - 确认 tag 类型：`git cat-file -t vX.Y.Z` 必须输出 `tag`。输出 `commit` 说明已退化成轻量 tag：未 push 的用 `git tag -f -a` 重打；已发布的不要动远端 tag（见注意事项）
 - 确认 CI 运行状态：`gh run list --limit 3`（Triggered via push，job 为 build-linux / build-macos / build-windows）
 
-## 6. 切回发布分支（若适用）
+## 6. 发布后补该版本 fixture
+
+- tag 不动；在 `SeedDeltas` 末尾声明该版本，生成并提交 fixture，同时更新把上一版当作未声明示例的测试
+- 输入无变化用空 delta；**若版本内新增了迁移（`internal/migrate/vXXX`），必须用 `Add` / `Remove` 补充对应 seed case，不能只写空声明**
+- `go run ./scripts/upgrade-fixtures -tags vX.Y.Z`，再跑 `-check` 和升级测试，提交后同步 `dev` / `master`
+- 发版前的 `-check -target` 会排除当前版本，因此这一步只能在发布后执行
+
+## 7. 切回发布分支（若适用）
 
 - 需要回到发布分支时执行 `git checkout <发布分支>`（切换分支属 git 写操作，先向用户确认）
 - 若该分支曾领先，确认 `git log master..<发布分支> --oneline` 为空（已合并）
