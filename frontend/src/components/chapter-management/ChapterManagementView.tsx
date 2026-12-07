@@ -30,7 +30,7 @@ export default function ChapterManagementView({ novelId }: Props) {
   const qc = useQueryClient();
   const chapterQuery = useChapters(novelId);
   const volumeQuery = useVolumes(novelId);
-  const { place, remove } = useChapterStructureMutations(novelId);
+  const { place, remove, forceRemove } = useChapterStructureMutations(novelId);
   const chapters = chapterQuery.data ?? EMPTY_CHAPTERS;
   const {
     containerRef,
@@ -77,7 +77,7 @@ export default function ChapterManagementView({ novelId }: Props) {
     return { byVolume, unassigned };
   }, [chapters, volumes]);
 
-  const busy = place.isPending || remove.isPending;
+  const busy = place.isPending || remove.isPending || forceRemove.isPending;
 
   function groupKey(volumeId: number | null) {
     return `${novelId}:${volumeId ?? "unassigned"}`;
@@ -188,6 +188,25 @@ export default function ChapterManagementView({ novelId }: Props) {
     }
   }
 
+  function finishDeleted(item: chapter.Chapter) {
+    const bodyPath = item.file_path;
+    const draftPath = item.outline_file_path;
+    const tabStore = useEditorTabsStore.getState();
+    for (const tab of tabStore.byNovel[String(novelId)]?.tabs ?? []) {
+      if (tab.path === bodyPath || tab.path === draftPath) {
+        tabStore.closeTab(novelId, tab.id);
+      }
+    }
+    qc.removeQueries({
+      queryKey: contentKeys.detail(novelId, bodyPath),
+      exact: true,
+    });
+    qc.removeQueries({
+      queryKey: contentKeys.detail(novelId, draftPath),
+      exact: true,
+    });
+  }
+
   async function confirmDelete() {
     const item = deleteTarget;
     if (!item) return;
@@ -198,22 +217,20 @@ export default function ChapterManagementView({ novelId }: Props) {
         setBlocked({ item, references: result.references ?? [] });
         return;
       }
-      const bodyPath = item.file_path;
-      const draftPath = item.outline_file_path;
-      const tabStore = useEditorTabsStore.getState();
-      for (const tab of tabStore.byNovel[String(novelId)]?.tabs ?? []) {
-        if (tab.path === bodyPath || tab.path === draftPath) {
-          tabStore.closeTab(novelId, tab.id);
-        }
-      }
-      qc.removeQueries({
-        queryKey: contentKeys.detail(novelId, bodyPath),
-        exact: true,
-      });
-      qc.removeQueries({
-        queryKey: contentKeys.detail(novelId, draftPath),
-        exact: true,
-      });
+      finishDeleted(item);
+    } catch (error) {
+      toastError(toErrorMessage(error));
+    }
+  }
+
+  async function confirmForceDelete() {
+    const item = blocked?.item;
+    if (!item) return;
+    try {
+      const result = await forceRemove.mutateAsync(item.id);
+      if (!result.deleted) return;
+      setBlocked(null);
+      finishDeleted(item);
     } catch (error) {
       toastError(toErrorMessage(error));
     }
@@ -358,7 +375,9 @@ export default function ChapterManagementView({ novelId }: Props) {
                 deleteTarget={deleteTarget}
                 blocked={blocked}
                 loading={remove.isPending}
+                forceLoading={forceRemove.isPending}
                 onConfirm={confirmDelete}
+                onForceDelete={confirmForceDelete}
                 onClose={() => {
                   if (!remove.isPending) setDeleteTarget(null);
                 }}

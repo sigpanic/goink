@@ -82,3 +82,8 @@ func (a *App) PlaceChapter(input PlaceChapterInput) (*chapter.Chapter, error) {
 func (a *App) DeleteChapter(novelID, chapterID int64) (*chapter.DeleteResult, error) {
 	return a.chapterService.Delete(a.ctx, novelID, chapterID)
 }
+
+// ForceDeleteChapter 强制删除章节：先解除其它领域对它的引用，再删除正文、大纲与派生索引。
+func (a *App) ForceDeleteChapter(novelID, chapterID int64) (*chapter.DeleteResult, error) {
+	return a.chapterService.ForceDelete(a.ctx, novelID, chapterID)
+}

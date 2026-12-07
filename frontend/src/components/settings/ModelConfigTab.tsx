@@ -168,6 +168,21 @@ export default function ModelConfigTab() {
     [],
   );
 
+  const handleUpdateCustomModel = useCallback(
+    (providerKey: string, modelId: string, model: adapter.ModelInfo) => {
+      setProviders((prev) =>
+        prev.map((p) => {
+          if (p.key !== providerKey) return p;
+          const models = (p.custom_models || []).map((m) =>
+            m.id === modelId ? model : m,
+          );
+          return new llm.ProviderView({ ...p, custom_models: models });
+        }),
+      );
+    },
+    [],
+  );
+
   const handleRemoveCustomModel = useCallback(
     (providerKey: string, modelId: string) => {
       setProviders((prev) =>
@@ -431,6 +446,7 @@ export default function ModelConfigTab() {
             providers={builtinProviders}
             onUpdate={handleUpdateProvider}
             onAddCustomModel={handleAddCustomModel}
+            onUpdateCustomModel={handleUpdateCustomModel}
             onRemoveCustomModel={handleRemoveCustomModel}
             onTest={handleTest}
             testResults={testResults}
@@ -446,6 +462,7 @@ export default function ModelConfigTab() {
             onUpdate={handleUpdateProvider}
             onRemove={handleRemoveCustomProvider}
             onAddCustomModel={handleAddCustomModel}
+            onUpdateCustomModel={handleUpdateCustomModel}
             onRemoveCustomModel={handleRemoveCustomModel}
             onTest={handleTest}
             testResults={testResults}

@@ -1,6 +1,8 @@
-import { X, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { Pencil, X, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { llm } from "@/lib/wailsjs/go/models";
+import { adapter, type llm } from "@/lib/wailsjs/go/models";
+import ModelEditForm from "./ModelEditForm";
 import TemperatureInfo from "./TemperatureInfo";
 import TestResultWithHint from "./TestResultWithHint";
 
@@ -11,6 +13,11 @@ interface Props {
   onTest: (
     providerKey: string,
   ) => Promise<{ resolvedUrl?: string; error?: string }>;
+  onUpdateCustomModel: (
+    providerKey: string,
+    modelId: string,
+    model: adapter.ModelInfo,
+  ) => void;
   onRemoveCustomModel: (providerKey: string, modelId: string) => void;
   testResults: Record<
     string,
@@ -39,6 +46,7 @@ export default function ProviderFormFields({
   selectedKey,
   onUpdate,
   onTest,
+  onUpdateCustomModel,
   onRemoveCustomModel,
   testResults,
   testing,
@@ -47,6 +55,32 @@ export default function ProviderFormFields({
   const { t } = useTranslation();
   const isTesting = testing[selectedKey];
   const testResult = testResults[selectedKey];
+  const [editingId, setEditingId] = useState("");
+  const [editingModel, setEditingModel] = useState<adapter.ModelInfo | null>(
+    null,
+  );
+
+  const startEditModel = (model: adapter.ModelInfo) => {
+    setEditingId(model.id);
+    setEditingModel(
+      new adapter.ModelInfo({
+        ...model,
+        reasoning_levels: [...(model.reasoning_levels ?? [])],
+      }),
+    );
+  };
+
+  const cancelEditModel = () => {
+    setEditingId("");
+    setEditingModel(null);
+  };
+
+  const saveEditModel = () => {
+    if (editingId && editingModel) {
+      onUpdateCustomModel(selectedKey, editingId, editingModel);
+    }
+    cancelEditModel();
+  };
 
   return (
     <>
@@ -137,50 +171,79 @@ export default function ProviderFormFields({
           <div
             className={`rounded-md border divide-y ${customModelListClassName}`}
           >
-            {provider.custom_models.map((m) => (
-              <div
-                key={m.id}
-                className="flex items-center justify-between px-3 py-2"
-              >
-                <div>
-                  <span className="text-sm">{m.name || m.id}</span>
-                  {(m.context_window > 0 || m.max_output_tokens > 0) && (
-                    <span className="text-xs text-muted-foreground ml-2">
-                      {m.context_window > 0 &&
-                        (m.context_window >= 1_000_000
-                          ? (m.context_window / 1_000_000).toFixed(0) + "M"
-                          : (m.context_window / 1_000).toFixed(0) + "K")}
-                      {m.max_output_tokens > 0 && (
-                        <>
-                          {" "}
-                          · {(m.max_output_tokens / 1_000).toFixed(0)}K{" "}
-                          {t("settings.output")}
-                        </>
-                      )}
-                      {m.supports_thinking ? (
-                        <> · {t("settings.thinking")}</>
-                      ) : null}
-                      {m.reasoning_levels?.length ? (
-                        <>
-                          {" "}
-                          · {t("settings.level")}:{" "}
-                          {m.reasoning_levels.join(",")}
-                        </>
-                      ) : null}
-                      {m.supports_vision ? (
-                        <> · {t("settings.vision")}</>
-                      ) : null}
-                    </span>
-                  )}
+            {provider.custom_models.map((m) =>
+              editingId === m.id && editingModel ? (
+                <div key={m.id} className="p-2">
+                  <ModelEditForm
+                    model={editingModel}
+                    adapterName={provider.adapter_name}
+                    onChange={(patch) =>
+                      setEditingModel((prev) =>
+                        prev
+                          ? new adapter.ModelInfo({ ...prev, ...patch })
+                          : prev,
+                      )
+                    }
+                    onSave={saveEditModel}
+                    onCancel={cancelEditModel}
+                    title={m.name || m.id}
+                  />
                 </div>
-                <button
-                  onClick={() => onRemoveCustomModel(selectedKey, m.id)}
-                  className="text-muted-foreground hover:text-destructive transition-colors"
+              ) : (
+                <div
+                  key={m.id}
+                  className="flex items-center justify-between px-3 py-2"
                 >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+                  <div>
+                    <span className="text-sm">{m.name || m.id}</span>
+                    {(m.context_window > 0 || m.max_output_tokens > 0) && (
+                      <span className="text-xs text-muted-foreground ml-2">
+                        {m.context_window > 0 &&
+                          (m.context_window >= 1_000_000
+                            ? (m.context_window / 1_000_000).toFixed(0) + "M"
+                            : (m.context_window / 1_000).toFixed(0) + "K")}
+                        {m.max_output_tokens > 0 && (
+                          <>
+                            {" "}
+                            · {(m.max_output_tokens / 1_000).toFixed(0)}K{" "}
+                            {t("settings.output")}
+                          </>
+                        )}
+                        {m.supports_thinking ? (
+                          <> · {t("settings.thinking")}</>
+                        ) : null}
+                        {m.reasoning_levels?.length ? (
+                          <>
+                            {" "}
+                            · {t("settings.level")}:{" "}
+                            {m.reasoning_levels.join(",")}
+                          </>
+                        ) : null}
+                        {m.supports_vision ? (
+                          <> · {t("settings.vision")}</>
+                        ) : null}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      aria-label={`${t("common.edit")} ${m.name || m.id}`}
+                      onClick={() => startEditModel(m)}
+                      className="text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      aria-label={`${t("common.delete")} ${m.name || m.id}`}
+                      onClick={() => onRemoveCustomModel(selectedKey, m.id)}
+                      className="text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ),
+            )}
           </div>
         </div>
       )}

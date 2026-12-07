@@ -29,8 +29,10 @@ description: 发布新版本：手动建中文 release（gh 一步完成建 tag 
 ## 3. 本地打 tag 并推送
 
 - 查看当前最新 tag：`git tag --sort=-v:refname | head -5`
+- 打 tag 前确认 `master` 不再有新增提交；tag 打完后补提交会让 tag 漏掉该提交，事后重指 tag 是 v1.9.0 退化为轻量 tag 的直接原因
 - 打 annotated tag，push 到远端（push 同时触发 CI）
 - tag message：英文，和发版说明一致即可
+- 若确实需要重指位置，用 `git tag -f -a vX.Y.Z <commit> -m "<英文说明>"`；**不要用不带 `-a` 的 `git tag -f`**，它会静默把 annotated tag 换成轻量 tag，原 tag 对象变成 unreachable，且本地与远端对象类型可能再次不一致
 - 命令：
   ```
   git tag -a vX.Y.Z -m "<英文说明>"
@@ -53,6 +55,7 @@ description: 发布新版本：手动建中文 release（gh 一步完成建 tag 
 
 - CI 构建完成后，确认 release 已附加三平台安装包 + `sha256sums.txt`
 - 确认 release body 仍为手写中文（CI 只上传产物，不覆盖 body）
+- 确认 tag 类型：`git cat-file -t vX.Y.Z` 必须输出 `tag`。输出 `commit` 说明已退化成轻量 tag：未 push 的用 `git tag -f -a` 重打；已发布的不要动远端 tag（见注意事项）
 - 确认 CI 运行状态：`gh run list --limit 3`（Triggered via push，job 为 build-linux / build-macos / build-windows）
 
 ## 6. 发布后补该版本 fixture

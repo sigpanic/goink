@@ -139,6 +139,33 @@ func (s *Store) ListAfter(ctx context.Context, novelID int64, chapterNum int) ([
 	return entries, nil
 }
 
+// ClearChapterReferences 解除指定章节在时间线条目中的引用，保留条目本身。
+// source_chapter_id 置空；resolved_chapter_id 置空，且已解决状态回退为 pending。
+func (s *Store) ClearChapterReferences(ctx context.Context, tx *gorm.DB, novelID, chapterID int64) error {
+	db := s.DB
+	if tx != nil {
+		db = tx
+	}
+	db = db.WithContext(ctx)
+
+	if err := db.Model(&TimelineEntry{}).
+		Where("novel_id = ? AND source_chapter_id = ?", novelID, chapterID).
+		Update("source_chapter_id", nil).Error; err != nil {
+		return fmt.Errorf("timeline store: clear source chapter reference: %w", err)
+	}
+	if err := db.Model(&TimelineEntry{}).
+		Where("novel_id = ? AND resolved_chapter_id = ? AND status = ?", novelID, chapterID, "resolved").
+		Update("status", "pending").Error; err != nil {
+		return fmt.Errorf("timeline store: revert resolved entry status: %w", err)
+	}
+	if err := db.Model(&TimelineEntry{}).
+		Where("novel_id = ? AND resolved_chapter_id = ?", novelID, chapterID).
+		Update("resolved_chapter_id", nil).Error; err != nil {
+		return fmt.Errorf("timeline store: clear resolved chapter reference: %w", err)
+	}
+	return nil
+}
+
 // ChapterDeletionBlockers 返回引用指定章节的时间线条目。
 func (s *Store) ChapterDeletionBlockers(ctx context.Context, novelID, chapterID int64) ([]deletion.Blocker, error) {
 	var entries []TimelineEntry

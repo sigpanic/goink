@@ -13,6 +13,11 @@ interface Props {
   providers: llm.ProviderView[];
   onUpdate: (key: string, patch: Partial<llm.ProviderView>) => void;
   onAddCustomModel: (providerKey: string, model: adapter.ModelInfo) => void;
+  onUpdateCustomModel: (
+    providerKey: string,
+    modelId: string,
+    model: adapter.ModelInfo,
+  ) => void;
   onRemoveCustomModel: (providerKey: string, modelId: string) => void;
   onTest: (
     providerKey: string,
@@ -32,6 +37,7 @@ export default function BuiltinProviderPane({
   providers,
   onUpdate,
   onAddCustomModel,
+  onUpdateCustomModel,
   onRemoveCustomModel,
   onTest,
   testResults,
@@ -114,6 +120,7 @@ export default function BuiltinProviderPane({
         selectedKey={selectedKey}
         onUpdate={onUpdate}
         onTest={onTest}
+        onUpdateCustomModel={onUpdateCustomModel}
         onRemoveCustomModel={onRemoveCustomModel}
         testResults={testResults}
         testing={testing}

@@ -32,6 +32,40 @@ export function protocolLabel(adapterName: string): string {
   );
 }
 
+// 自定义模型可声明的思考强度；顺序即默认优先级（第一个为模型默认值）。
+const ALL_REASONING_LEVELS = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+
+const REASONING_LEVELS_BY_PROTOCOL: Record<string, readonly string[]> = {
+  anthropic_messages: ["low", "medium", "high", "xhigh", "max"],
+  gemini_interactions: ["minimal", "low", "medium", "high"],
+  openai_responses: ["none", "low", "medium", "high", "xhigh", "max"],
+};
+
+// 未在协议表中列出的（如 openai_chat 中转）允许声明全部等级，由用户承担上游兼容性。
+export function reasoningLevelsForProtocol(
+  adapterName: string,
+): readonly string[] {
+  return REASONING_LEVELS_BY_PROTOCOL[adapterName] ?? ALL_REASONING_LEVELS;
+}
+
+export const REASONING_LEVEL_LABEL_KEYS: Record<string, string> = {
+  none: "chat.noReasoning",
+  minimal: "chat.minimalReasoning",
+  low: "chat.lowReasoning",
+  medium: "chat.mediumReasoning",
+  high: "chat.highReasoning",
+  xhigh: "chat.extraHighReasoning",
+  max: "chat.maxReasoning",
+};
+
 // 输入名称和协议；同一实例出现在多个模型选项中时，不视为跨协议重名。
 export function createProviderLabeler(
   providers: Iterable<readonly [name: string, adapterName: string]>,

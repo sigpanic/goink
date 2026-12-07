@@ -182,6 +182,10 @@ export function ExtractStyle(arg1) {
   return window['go']['app']['App']['ExtractStyle'](arg1);
 }
 
+export function ForceDeleteChapter(arg1, arg2) {
+  return window['go']['app']['App']['ForceDeleteChapter'](arg1, arg2);
+}
+
 export function FrontendReady() {
   return window['go']['app']['App']['FrontendReady']();
 }
@@ -396,6 +400,10 @@ export function ListStyleSamples(arg1) {
 
 export function MarkAnnualReportPrompted(arg1) {
   return window['go']['app']['App']['MarkAnnualReportPrompted'](arg1);
+}
+
+export function MoveSkill(arg1) {
+  return window['go']['app']['App']['MoveSkill'](arg1);
 }
 
 export function PickAndImportNovel() {

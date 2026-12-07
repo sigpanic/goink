@@ -89,10 +89,17 @@ func TestRequestPreservesSchemaAndInputOwnership(t *testing.T) {
 func TestRequestOptions(t *testing.T) {
 	for _, tt := range []struct {
 		name, model, wantThinking, wantEffort string
+		levels                                []string
 		opts                                  *adapter.CallOptions
 		wantErr                               bool
 	}{
 		{name: "unknown-basic", model: "relay-model"},
+		{name: "declared-default", model: "relay-model", levels: []string{"high", "max"}, wantThinking: "adaptive", wantEffort: "high"},
+		{name: "declared-effort", model: "relay-model", levels: []string{"high", "max"}, opts: &adapter.CallOptions{ReasoningEffort: testPtr("max")}, wantThinking: "adaptive", wantEffort: "max"},
+		{name: "declared-unsupported-effort", model: "relay-model", levels: []string{"high"}, opts: &adapter.CallOptions{ReasoningEffort: testPtr("max")}, wantErr: true},
+		{name: "declared-invalid-level", model: "relay-model", levels: []string{"none"}, wantErr: true},
+		{name: "declared-cannot-disable", model: "relay-model", levels: []string{"high"}, opts: &adapter.CallOptions{ThinkingEnabled: testPtr(false)}, wantErr: true},
+		{name: "declared-non-default-temperature", model: "relay-model", levels: []string{"high"}, opts: &adapter.CallOptions{Temperature: testPtr(0.3)}, wantErr: true},
 		{name: "opus-default", model: "claude-opus-5-5", wantThinking: "adaptive", wantEffort: "medium"},
 		{name: "sonnet-default", model: "claude-sonnet-5-5", wantThinking: "adaptive", wantEffort: "high"},
 		{name: "haiku-off", model: "claude-haiku-5-5", opts: &adapter.CallOptions{ThinkingEnabled: testPtr(false)}, wantThinking: "disabled", wantEffort: "medium"},
@@ -114,6 +121,9 @@ func TestRequestOptions(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p, req := testRequest()
 			req.Model, req.Options = tt.model, tt.opts
+			if tt.levels != nil {
+				p.Models = []adapter.ModelInfo{{ID: tt.model, ReasoningLevels: tt.levels}}
+			}
 			params, err := p.buildRequest(req)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("error = %v, wantErr = %v", err, tt.wantErr)

@@ -1,70 +1,15 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { splitFrontmatter, type SkillSource } from "@/components/content/types";
-
-const KNOWN_FIELDS = [
-  "name",
-  "description",
-  "category",
-  "mode",
-  "author",
-  "version",
-];
-
-const MODE_OPTIONS = [
-  { value: "auto", labelKey: "skill.modeSmart" },
-  { value: "manual", labelKey: "skill.modeCommand" },
-  { value: "always", labelKey: "skill.modePermanent" },
-];
-
-interface SkillDraft {
-  name: string;
-  description: string;
-  category: string;
-  mode: string;
-  author: string;
-  version: string;
-  bodyText: string;
-  extraFields: [string, string][];
-}
-
-function parseDraft(content: string): SkillDraft {
-  const { meta, body } = splitFrontmatter(content);
-  const frontmatterEnd = content.startsWith("---")
-    ? content.indexOf("\n---", 3)
-    : -1;
-  const bodyText =
-    frontmatterEnd < 0
-      ? body
-      : content.slice(frontmatterEnd + 4).replace(/^\n\n?/, "");
-  return {
-    name: meta.name || "",
-    description: meta.description || "",
-    category: meta.category || "",
-    mode: meta.mode || "auto",
-    author: meta.author || "",
-    version: meta.version || "1",
-    bodyText,
-    extraFields: Object.entries(meta).filter(
-      ([key]) => !KNOWN_FIELDS.includes(key),
-    ),
-  };
-}
-
-function serializeDraft(draft: SkillDraft): string {
-  const lines = [
-    "---",
-    `name: ${draft.name.trim()}`,
-    `description: ${draft.description.trim()}`,
-    `category: ${draft.category.trim()}`,
-    `mode: ${draft.mode}`,
-  ];
-  if (draft.author.trim()) lines.push(`author: ${draft.author.trim()}`);
-  lines.push(`version: ${parseInt(draft.version) || 1}`);
-  for (const [key, value] of draft.extraFields) lines.push(`${key}: ${value}`);
-  lines.push("---", "", draft.bodyText);
-  return lines.join("\n");
-}
+import type { SkillSource } from "@/components/content/types";
+import { toErrorMessage } from "@/utils/error";
+import { AppErr } from "@/utils/wailsResult";
+import SkillFormFields from "./SkillFormFields";
+import {
+  parseDraft,
+  serializeDraft,
+  validateDraft,
+  type SkillDraft,
+} from "./skillDraft";
 
 interface Props {
   content: string;
@@ -74,6 +19,8 @@ interface Props {
   onDraftChange: (content: string) => void;
   onSave: (newContent: string) => Promise<void>;
   onCancel: () => void;
+  /** 在小说级/用户级之间移动当前技能；由父组件落盘并切换 tab 路径。 */
+  onMove?: (to: "novel" | "user") => Promise<void>;
 }
 
 export default function SkillEditForm({
@@ -84,11 +31,13 @@ export default function SkillEditForm({
   onDraftChange,
   onSave,
   onCancel,
+  onMove,
 }: Props) {
   const { t } = useTranslation();
 
   const [draft, setDraft] = useState(() => parseDraft(content));
   const [saving, setSaving] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -98,10 +47,47 @@ export default function SkillEditForm({
   }, [content, isDirty]);
 
   const updateDraft = (patch: Partial<SkillDraft>) => {
-    if (saving) return;
+    if (saving || moving) return;
     const next = { ...draft, ...patch };
     setDraft(next);
     onDraftChange(serializeDraft(next));
+  };
+
+  // moveErrorText 把后端业务错误码映射到 i18n；未知错误回退到原始 message。
+  const moveErrorText = (err: unknown) => {
+    if (err instanceof AppErr) {
+      switch (err.errCode) {
+        case "skill.exists":
+          return t("skill.nameExistsAtScope");
+        case "skill.not_found":
+          return t("skill.moveNotFound");
+        case "skill.invalid_content":
+          return t("skill.moveInvalidContent");
+        case "skill.move_partial":
+          return t("skill.movePartial");
+        case "skill.invalid_name":
+          return t("skill.invalidName");
+      }
+    }
+    return toErrorMessage(err, t("skill.moveFailed"));
+  };
+
+  const handleMove = async () => {
+    if (!onMove || (source !== "novel" && source !== "user")) return;
+    if (saving || moving) return;
+    if (isDirty) {
+      setError(t("skill.moveSaveFirst"));
+      return;
+    }
+    setMoving(true);
+    setError("");
+    try {
+      await onMove(source === "novel" ? "user" : "novel");
+    } catch (e) {
+      setError(moveErrorText(e));
+    } finally {
+      setMoving(false);
+    }
   };
 
   if (readOnly) {
@@ -115,13 +101,10 @@ export default function SkillEditForm({
   }
 
   const handleSave = async () => {
-    if (saving) return;
-    if (!draft.name.trim()) {
-      setError(t("skill.nameRequired"));
-      return;
-    }
-    if (!draft.description.trim()) {
-      setError(t("skill.summaryRequired"));
+    if (saving || moving) return;
+    const requiredError = validateDraft(draft);
+    if (requiredError) {
+      setError(t(requiredError));
       return;
     }
     setSaving(true);
@@ -140,13 +123,13 @@ export default function SkillEditForm({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape" && !saving) onCancel();
+    if (e.key === "Escape" && !saving && !moving) onCancel();
   };
 
   return (
     <div className="overflow-y-auto h-full" onKeyDown={handleKeyDown}>
       <fieldset
-        disabled={saving}
+        disabled={saving || moving}
         className="max-w-2xl mx-auto px-6 py-6 space-y-4"
       >
         {error && (
@@ -155,120 +138,46 @@ export default function SkillEditForm({
           </div>
         )}
 
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-            {t("skill.nameLabel")}
-          </label>
-          <input
-            type="text"
-            value={draft.name}
-            onChange={(e) => updateDraft({ name: e.target.value })}
-            placeholder={t("skill.namePlaceholder")}
-            className="w-full h-9 rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            autoFocus
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-            {t("skill.summaryLabel")}
-          </label>
-          <textarea
-            value={draft.description}
-            onChange={(e) => updateDraft({ description: e.target.value })}
-            placeholder={t("skill.summaryPlaceholder")}
-            rows={3}
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-            {t("skill.category")}
-          </label>
-          <input
-            type="text"
-            value={draft.category}
-            onChange={(e) => updateDraft({ category: e.target.value })}
-            placeholder={t("skill.categoryPlaceholder")}
-            className="w-full h-9 rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-            {t("skill.mode")}
-          </label>
-          <select
-            value={draft.mode}
-            onChange={(e) => updateDraft({ mode: e.target.value })}
-            className="w-full h-9 rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {MODE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {t(o.labelKey)}
-              </option>
-            ))}
-          </select>
-          {draft.mode === "always" &&
-            (source === "user" || source === "novel") && (
-              <p className="mt-1.5 text-xs text-muted-foreground">
+        {(source === "novel" || source === "user") && onMove && (
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+              {t("skill.scopeLabel")}
+            </label>
+            <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/30 px-3 py-2">
+              <span className="text-sm">
                 {source === "user"
-                  ? t("skill.alwaysScopeUser")
-                  : t("skill.alwaysScopeNovel")}
-              </p>
-            )}
-        </div>
-
-        <div className="flex gap-4">
-          <div className="flex-1">
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-              {t("skill.author")}
-            </label>
-            <input
-              type="text"
-              value={draft.author}
-              onChange={(e) => updateDraft({ author: e.target.value })}
-              placeholder={t("skill.authorPlaceholder")}
-              className="w-full h-9 rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+                  ? t("skill.scopeUser")
+                  : t("skill.scopeNovel")}
+              </span>
+              <button
+                type="button"
+                onClick={handleMove}
+                disabled={saving || moving}
+                className="h-8 px-3 rounded-md text-xs border bg-background hover:bg-muted transition-colors disabled:opacity-50"
+              >
+                {moving
+                  ? t("skill.moving")
+                  : source === "user"
+                    ? t("skill.moveToNovel")
+                    : t("skill.moveToUser")}
+              </button>
+            </div>
           </div>
-          <div className="w-24">
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-              {t("skill.version")}
-            </label>
-            <input
-              type="number"
-              value={draft.version}
-              onChange={(e) => updateDraft({ version: e.target.value })}
-              className="w-full h-9 rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-        </div>
+        )}
 
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-            {t("skill.content")}
-          </label>
-          <textarea
-            value={draft.bodyText}
-            onChange={(e) => updateDraft({ bodyText: e.target.value })}
-            placeholder={t("skill.contentPlaceholder")}
-            rows={16}
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
+        <SkillFormFields draft={draft} onChange={updateDraft} source={source} />
 
         <div className="flex justify-end gap-2 pt-2">
           <button
             onClick={onCancel}
-            className="h-9 px-4 rounded-md text-sm border hover:bg-muted transition-colors"
+            disabled={saving || moving}
+            className="h-9 px-4 rounded-md text-sm border hover:bg-muted transition-colors disabled:opacity-50"
           >
             {t("skill.cancel")}
           </button>
           <button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || moving}
             className="h-9 px-4 rounded-md text-sm bg-primary text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50"
           >
             {saving ? t("skill.saving") : t("skill.save")}

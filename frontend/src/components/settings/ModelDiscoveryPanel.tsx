@@ -140,6 +140,7 @@ export default function ModelDiscoveryPanel({
         <div key={m.id + "_" + i} className="mb-2">
           <ModelEditForm
             model={m}
+            adapterName={provider.adapter_name}
             onChange={(patch) =>
               setPendingImports((prev) =>
                 prev.map((pm, j) =>
@@ -161,6 +162,7 @@ export default function ModelDiscoveryPanel({
         <div className="mb-2">
           <ModelEditForm
             model={draftModel}
+            adapterName={provider.adapter_name}
             onChange={(patch) =>
               setDraftModel(
                 (prev) => new adapter.ModelInfo({ ...prev, ...patch }),

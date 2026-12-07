@@ -120,6 +120,8 @@ export function ExtractPattern(arg1:pattern.ExtractPatternInput):Promise<pattern
 
 export function ExtractStyle(arg1:app.ExtractStyleInput):Promise<style.ExtractResult>;
 
+export function ForceDeleteChapter(arg1:number,arg2:number):Promise<chapter.DeleteResult>;
+
 export function FrontendReady():Promise<app.StartupState>;
 
 export function GetAnnualReport(arg1:number):Promise<apperr.Result_github_com_sigpanic_goink_internal_report_AnnualReport_>;
@@ -227,6 +229,8 @@ export function ListSlashCommands(arg1:app.ListSlashCommandsInput):Promise<Array
 export function ListStyleSamples(arg1:app.ListStyleSamplesInput):Promise<storage.PageResult_github_com_sigpanic_goink_internal_style_Sample_>;
 
 export function MarkAnnualReportPrompted(arg1:number):Promise<void>;
+
+export function MoveSkill(arg1:app.MoveSkillInput):Promise<apperr.Result_github_com_sigpanic_goink_internal_skill_SkillMeta_>;
 
 export function PickAndImportNovel():Promise<imp.ImportResult>;
 

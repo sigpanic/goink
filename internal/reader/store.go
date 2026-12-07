@@ -76,6 +76,28 @@ func (s *Store) ListActive(ctx context.Context, novelID int64) ([]ReaderPerspect
 	return items, nil
 }
 
+// ClearChapterReferences 解除指定章节在读者认知条目中的引用，保留条目本身。
+// planted_chapter_id 与 revealed_chapter_id 均置空；置空 revealed 后条目回到未回收状态。
+func (s *Store) ClearChapterReferences(ctx context.Context, tx *gorm.DB, novelID, chapterID int64) error {
+	db := s.DB
+	if tx != nil {
+		db = tx
+	}
+	db = db.WithContext(ctx)
+
+	if err := db.Model(&ReaderPerspective{}).
+		Where("novel_id = ? AND planted_chapter_id = ?", novelID, chapterID).
+		Update("planted_chapter_id", nil).Error; err != nil {
+		return fmt.Errorf("reader store: clear planted chapter reference: %w", err)
+	}
+	if err := db.Model(&ReaderPerspective{}).
+		Where("novel_id = ? AND revealed_chapter_id = ?", novelID, chapterID).
+		Update("revealed_chapter_id", nil).Error; err != nil {
+		return fmt.Errorf("reader store: clear revealed chapter reference: %w", err)
+	}
+	return nil
+}
+
 // ChapterDeletionBlockers 返回引用指定章节的读者认知条目。
 func (s *Store) ChapterDeletionBlockers(ctx context.Context, novelID, chapterID int64) ([]deletion.Blocker, error) {
 	var items []ReaderPerspective
