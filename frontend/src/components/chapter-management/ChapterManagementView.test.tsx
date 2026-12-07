@@ -19,6 +19,7 @@ const {
   mockDeleteVolume,
   mockPlaceChapter,
   mockDeleteChapter,
+  mockForceDeleteChapter,
 } = vi.hoisted(() => ({
   mockGetChapters: vi.fn(),
   mockGetVolumes: vi.fn(),
@@ -27,6 +28,7 @@ const {
   mockDeleteVolume: vi.fn(),
   mockPlaceChapter: vi.fn(),
   mockDeleteChapter: vi.fn(),
+  mockForceDeleteChapter: vi.fn(),
 }));
 
 vi.mock("@/lib/wailsjs/go/app/App", () => ({
@@ -37,6 +39,7 @@ vi.mock("@/lib/wailsjs/go/app/App", () => ({
   DeleteVolume: mockDeleteVolume,
   PlaceChapter: mockPlaceChapter,
   DeleteChapter: mockDeleteChapter,
+  ForceDeleteChapter: mockForceDeleteChapter,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -103,6 +106,7 @@ beforeEach(() => {
   mockDeleteVolume.mockResolvedValue(undefined);
   mockPlaceChapter.mockResolvedValue({});
   mockDeleteChapter.mockResolvedValue({ deleted: true, references: [] });
+  mockForceDeleteChapter.mockResolvedValue({ deleted: true, references: [] });
   useEditorTabsStore.getState().closeAllTabs(1);
 });
 
@@ -997,6 +1001,68 @@ describe("ChapterManagementView", () => {
         .byNovel["1"].tabs.some((tab) => tab.id === tabId),
     ).toBe(true);
     expect(mockGetChapters).toHaveBeenCalledTimes(1);
+  });
+
+  it("强制删除被引用的章节并解除关联", async () => {
+    mockGetChapters
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          volume_id: null,
+          reading_number: 1,
+          title: "开篇",
+          file_path: "chapters/id_1.md",
+          outline_file_path: "outlines/id_1.md",
+          word_count: 10,
+        },
+      ])
+      .mockResolvedValue([]);
+    mockDeleteChapter.mockResolvedValue({
+      deleted: false,
+      references: [
+        { kind: "timeline_resolved", id: 7, label: "伏笔甲" },
+        { kind: "story_arc", id: 9, label: "主线节点" },
+      ],
+    });
+    const tabId = useEditorTabsStore
+      .getState()
+      .openTab(1, { type: "file", path: "chapters/id_1.md", title: "开篇" });
+    renderView();
+    await screen.findByText("开篇");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "chapterManagement.chapterActions 开篇",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "common.delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.confirm" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("主线节点"),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "chapterManagement.forceDelete" }),
+    );
+    expect(
+      screen.getByText(/chapterManagement.forceDeleteIntro/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "chapterManagement.forceDeleteConfirmAction",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(mockForceDeleteChapter).toHaveBeenCalledWith(1, 1),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("开篇")).not.toBeInTheDocument(),
+    );
+    expect(
+      useEditorTabsStore
+        .getState()
+        .byNovel["1"].tabs.some((tab) => tab.id === tabId),
+    ).toBe(false);
   });
 
   it("删除成功后刷新章节并关闭正文、大纲标签及内容缓存", async () => {

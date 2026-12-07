@@ -182,6 +182,10 @@ export function ExtractStyle(arg1) {
   return window['go']['app']['App']['ExtractStyle'](arg1);
 }
 
+export function ForceDeleteChapter(arg1, arg2) {
+  return window['go']['app']['App']['ForceDeleteChapter'](arg1, arg2);
+}
+
 export function FrontendReady() {
   return window['go']['app']['App']['FrontendReady']();
 }

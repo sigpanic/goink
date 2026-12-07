@@ -1002,6 +1002,19 @@
       "reader_revealed": "Reader revealed chapter",
       "character_relation": "Character relation"
     },
+    "forceDelete": "Force delete",
+    "forceDeleteTitle": "Force delete chapter “{{title}}”?",
+    "forceDeleteIntro": "These records are kept; only their links to this chapter are detached and states reverted:",
+    "forceDeleteUnsaved": "This chapter has unsaved body or outline edits that will be lost.",
+    "forceDeleteConfirmAction": "Force delete",
+    "blockerAction": {
+      "timeline_source": "detach source chapter",
+      "timeline_resolved": "detach resolved chapter and revert to pending",
+      "story_arc": "detach actual chapter and revert to pending",
+      "reader_planted": "detach planted chapter",
+      "reader_revealed": "detach revealed chapter and mark unrevealed",
+      "character_relation": "detach chapter, keep relation history"
+    },
     "unassigned": "Unassigned",
     "noVolumes": "No volumes yet; chapters appear under Unassigned",
     "noChapters": "No chapters yet",

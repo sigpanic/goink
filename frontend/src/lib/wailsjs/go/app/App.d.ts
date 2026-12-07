@@ -120,6 +120,8 @@ export function ExtractPattern(arg1:pattern.ExtractPatternInput):Promise<pattern
 
 export function ExtractStyle(arg1:app.ExtractStyleInput):Promise<style.ExtractResult>;
 
+export function ForceDeleteChapter(arg1:number,arg2:number):Promise<chapter.DeleteResult>;
+
 export function FrontendReady():Promise<app.StartupState>;
 
 export function GetAnnualReport(arg1:number):Promise<apperr.Result_github_com_sigpanic_goink_internal_report_AnnualReport_>;

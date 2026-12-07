@@ -978,6 +978,19 @@
       "reader_revealed": "读者视角揭示章节",
       "character_relation": "角色关系"
     },
+    "forceDelete": "强制删除",
+    "forceDeleteTitle": "强制删除章节“{{title}}”",
+    "forceDeleteIntro": "以下引用记录会保留，只解除与本章的关联并回退状态：",
+    "forceDeleteUnsaved": "该章节正文或大纲有未保存的编辑，强制删除后会丢失。",
+    "forceDeleteConfirmAction": "确认强制删除",
+    "blockerAction": {
+      "timeline_source": "解除起始章节关联",
+      "timeline_resolved": "解除解决章节关联并回退为未解决",
+      "story_arc": "解除实际发生章节并回退为未完成",
+      "reader_planted": "解除埋设章节关联",
+      "reader_revealed": "解除揭示章节关联并回到未回收",
+      "character_relation": "解除章节关联，保留关系历史"
+    },
     "unassigned": "未分卷",
     "noVolumes": "暂无卷，章节列在未分卷中",
     "noChapters": "暂无章节",
