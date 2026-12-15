@@ -23,6 +23,7 @@ import {mcpserver} from '../models';
 import {mcpclient} from '../models';
 import {session} from '../models';
 import {config} from '../models';
+import {thanks} from '../models';
 import {volume} from '../models';
 import {writing} from '../models';
 import {imp} from '../models';
@@ -195,6 +196,8 @@ export function GetStartupState():Promise<app.StartupState>;
 export function GetStoryArcs(arg1:number):Promise<Array<storyarc.StoryArc>>;
 
 export function GetStyleSample(arg1:number):Promise<style.Sample>;
+
+export function GetThanksSponsors(arg1:boolean):Promise<thanks.Result>;
 
 export function GetTimelineEntries(arg1:number):Promise<Array<timeline.TimelineEntry>>;
 

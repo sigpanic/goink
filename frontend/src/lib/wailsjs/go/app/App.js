@@ -334,6 +334,10 @@ export function GetStyleSample(arg1) {
   return window['go']['app']['App']['GetStyleSample'](arg1);
 }
 
+export function GetThanksSponsors(arg1) {
+  return window['go']['app']['App']['GetThanksSponsors'](arg1);
+}
+
 export function GetTimelineEntries(arg1) {
   return window['go']['app']['App']['GetTimelineEntries'](arg1);
 }
