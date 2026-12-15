@@ -1876,5 +1876,29 @@
     "checking": "检查中...",
     "upToDate": "已是最新版本",
     "checkFailed": "检查失败"
+  },
+  "thanks": {
+    "tabTitle": "致谢",
+    "title": "致谢",
+    "subtitle": "感谢每一位赞赏支持的朋友，Goink 因你们而更好。",
+    "count": "位朋友",
+    "sourceLive": "名单来自 GitHub",
+    "sourceCache": "缓存名单",
+    "sourceBundled": "内置名单",
+    "anonymous": "匿名朋友",
+    "newBadge": "NEW",
+    "empty": "暂无赞赏记录",
+    "loadFailed": "名单加载失败",
+    "retry": "重试",
+    "warningNetwork": "网络不可用，当前展示的是缓存名单",
+    "warningRateLimited": "GitHub API 请求过于频繁，当前展示的是缓存名单",
+    "warningGeneric": "名单更新失败，当前展示的是缓存名单",
+    "footerHint": "所有赞赏将用于覆盖开发过程中的 AI 订阅费用",
+    "support": "我也要支持",
+    "fullList": "完整名单",
+    "refresh": "刷新",
+    "sphereHint": "拖拽旋转 · 悬停暂停",
+    "ctaTitle": "成为下一位支持者",
+    "ctaDesc": "赞赏时备注 GitHub 用户名即可出现在这里"
   }
 }

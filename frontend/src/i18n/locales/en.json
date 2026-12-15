@@ -1916,5 +1916,29 @@
     "checking": "Checking...",
     "upToDate": "Already up to date",
     "checkFailed": "Check failed"
+  },
+  "thanks": {
+    "tabTitle": "Thanks",
+    "title": "Thanks",
+    "subtitle": "Thank you to everyone who supported Goink. It keeps getting better because of you.",
+    "count": "supporters",
+    "sourceLive": "List from GitHub",
+    "sourceCache": "Cached list",
+    "sourceBundled": "Bundled list",
+    "anonymous": "Anonymous friend",
+    "newBadge": "NEW",
+    "empty": "No supporters yet",
+    "loadFailed": "Failed to load the list",
+    "retry": "Retry",
+    "warningNetwork": "Network unavailable. Showing the cached list.",
+    "warningRateLimited": "GitHub API rate limit reached. Showing the cached list.",
+    "warningGeneric": "Failed to refresh the list. Showing the cached version.",
+    "footerHint": "Donations cover the AI subscription costs used during development",
+    "support": "Support Goink",
+    "fullList": "Full list",
+    "refresh": "Refresh",
+    "sphereHint": "Drag to rotate · hover to pause",
+    "ctaTitle": "Become the next supporter",
+    "ctaDesc": "Leave your GitHub username when donating to appear here"
   }
 }

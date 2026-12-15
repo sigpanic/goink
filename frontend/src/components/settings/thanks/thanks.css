@@ -1,0 +1,206 @@
+/* 致谢 tab 的样式：只放 Tailwind 不易表达的渐变、光晕与球面定位。
+   入场编排由 motion 负责；球体每帧的位置由 ThanksSphere 写入内联样式。 */
+
+.thanks-hero {
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--primary) 9%, transparent),
+    transparent 62%
+  );
+}
+
+.thanks-glow {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 9999px;
+  filter: blur(64px);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.thanks-glow-a {
+  top: -140px;
+  left: -60px;
+  background: var(--primary);
+  animation: thanks-drift-a 14s ease-in-out infinite alternate;
+}
+
+.thanks-glow-b {
+  right: -40px;
+  bottom: -160px;
+  background: var(--tag-rose-foreground);
+  animation: thanks-drift-b 18s ease-in-out infinite alternate;
+}
+
+@keyframes thanks-drift-a {
+  to {
+    transform: translate3d(46px, 26px, 0) scale(1.18);
+  }
+}
+
+@keyframes thanks-drift-b {
+  to {
+    transform: translate3d(-52px, -22px, 0) scale(1.12);
+  }
+}
+
+.thanks-heart-badge {
+  color: oklch(0.985 0 0);
+  background: linear-gradient(
+    135deg,
+    var(--tag-rose-foreground),
+    var(--primary)
+  );
+  box-shadow: 0 10px 26px -10px
+    color-mix(in oklch, var(--tag-rose-foreground) 70%, transparent);
+}
+
+.thanks-heart-badge::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 22px;
+  border: 1px solid
+    color-mix(in oklch, var(--tag-rose-foreground) 45%, transparent);
+  animation: thanks-halo 3.2s ease-out infinite;
+}
+
+@keyframes thanks-halo {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.85;
+  }
+  70%,
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.thanks-live-dot {
+  background: var(--status-ok);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--status-ok) 18%, transparent);
+}
+
+/* ── 3D 球体舞台 ───────────────────────────────────────── */
+
+.thanks-stage {
+  position: relative;
+  height: 100%;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      circle at 50% 46%,
+      color-mix(in oklch, var(--primary) 8%, transparent),
+      transparent 58%
+    ),
+    color-mix(in oklch, var(--muted) 35%, transparent);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.thanks-stage.dragging {
+  cursor: grabbing;
+}
+
+.thanks-layer {
+  position: absolute;
+  inset: 0;
+}
+
+/* 球心的装饰光源 */
+.thanks-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 190px;
+  height: 190px;
+  margin: -95px 0 0 -95px;
+  place-items: center;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in oklch, var(--primary) 34%, transparent),
+    color-mix(in oklch, var(--tag-rose-foreground) 16%, transparent) 46%,
+    transparent 70%
+  );
+  filter: blur(6px);
+  opacity: 0.8;
+}
+
+.thanks-core svg {
+  color: var(--tag-rose-foreground);
+  opacity: 0.18;
+}
+
+.thanks-core::after {
+  content: "";
+  position: absolute;
+  inset: 26px;
+  border: 1px dashed color-mix(in oklch, var(--primary) 26%, transparent);
+  border-radius: 9999px;
+  animation: thanks-core-spin 26s linear infinite;
+}
+
+@keyframes thanks-core-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 球面星点，用来强化体积感 */
+.thanks-speck {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: var(--primary);
+  will-change: transform, opacity;
+}
+
+/* 球面胶囊：位置、缩放、透明度由脚本逐帧写入 */
+.thanks-chip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.thanks-chip-front {
+  border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
+  box-shadow: 0 10px 24px -14px
+    color-mix(in oklch, var(--primary) 65%, transparent);
+}
+
+.thanks-stage-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--muted-foreground);
+  opacity: 0.75;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thanks-glow-a,
+  .thanks-glow-b,
+  .thanks-heart-badge::after,
+  .thanks-core::after {
+    animation: none;
+  }
+}
