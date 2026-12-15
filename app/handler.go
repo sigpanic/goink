@@ -41,6 +41,7 @@ import (
 	"github.com/sigpanic/goink/internal/storage"
 	"github.com/sigpanic/goink/internal/storyarc"
 	"github.com/sigpanic/goink/internal/style"
+	"github.com/sigpanic/goink/internal/thanks"
 	"github.com/sigpanic/goink/internal/timeline"
 	"github.com/sigpanic/goink/internal/volume"
 	"github.com/sigpanic/goink/internal/writing"
@@ -95,7 +96,9 @@ type App struct {
 	session        *session.Store
 	skill          *skill.Store
 	// remote 持有远程 skill 市场服务，用于 ListRemoteSkills / GetRemoteSkillContent / InstallRemoteSkill。
-	remote     *remote.Service
+	remote *remote.Service
+	// thanks 持有赞赏名单服务，用于 GetThanksSponsors。
+	thanks     *thanks.Service
 	style      *style.Store
 	timeline   *timeline.Store
 	storyarc   *storyarc.Store
@@ -364,6 +367,10 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 		// 初始化远程 skill 市场服务（基于 skillStore 和 logger）
 		a.remote = remote.NewService(a.skill, a.logger)
 	}
+
+	// 赞赏名单服务不依赖 DB/config，但与其他 service 一样在初始化阶段创建，
+	// 保证 binding 调用时 a.ctx 已就绪。
+	a.thanks = thanks.NewService(a.logger)
 
 	// 7. 初始化 MCP 工具注册表
 	a.registry = mcp_tools.NewRegistry(a.logger)
