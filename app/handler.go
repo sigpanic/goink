@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -73,6 +74,8 @@ type App struct {
 	settings   *config.AppSettings
 	settingsMu sync.Mutex // 串行化 settings 的并发读写，见 config.go 的 updateSettings / settingsSnapshot
 	db         *gorm.DB
+	// vectorDB 是独立的向量库；打开失败时为 nil，向量检索回退到主库。
+	vectorDB *sql.DB
 
 	llmClient        *llm.Client
 	agent            *agent.Agent
@@ -213,7 +216,15 @@ func (a *App) OnShutdown(shutdownCtx context.Context) {
 		_ = emb.Close()
 	}
 
-	// 4. 关闭数据库（放在最后，确保上述清理中的 DB 操作已完成）
+	// 4. 先关闭向量库，再关闭主库；sqlite-vec 的全局清理在主库 Close 中完成。
+	if a.vectorDB != nil {
+		if err := storage.CloseVectorDB(a.vectorDB); err != nil {
+			a.logger.Error("关闭向量库失败", "err", err)
+		}
+		a.vectorDB = nil
+	}
+
+	// 5. 关闭数据库（放在最后，确保上述清理中的 DB 操作已完成）
 	if a.db != nil {
 		if err := storage.Close(a.db); err != nil {
 			a.logger.Error("关闭数据库失败", "err", err)
@@ -294,6 +305,12 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 	initSucceeded := false
 	defer func() {
 		if !initSucceeded {
+			if a.vectorDB != nil {
+				if closeErr := storage.CloseVectorDB(a.vectorDB); closeErr != nil {
+					a.logger.Warn("关闭失败初始化的向量库连接失败", "err", closeErr)
+				}
+				a.vectorDB = nil
+			}
 			if closeErr := storage.Close(db); closeErr != nil {
 				a.logger.Warn("关闭失败初始化的数据库连接失败", "err", closeErr)
 			}
@@ -304,6 +321,15 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 	if err := migrate.Run(db, a.logger); err != nil {
 		a.logger.Error("数据库迁移失败", "err", err)
 		return fmt.Errorf("数据库迁移失败: %w", err)
+	}
+
+	// 3.5 打开独立向量库；失败时保持 nil，向量检索回退主库。
+	vectorPath := config.VectorDBPath()
+	vectorDB, vectorErr := storage.OpenVectorDB(vectorPath, a.logger)
+	if vectorErr != nil {
+		a.logger.Error("打开独立向量库失败，向量检索回退主库", "path", vectorPath, "err", vectorErr)
+	} else {
+		a.vectorDB = vectorDB
 	}
 
 	a.activity = activity.NewStore(db, a.logger)
@@ -405,12 +431,17 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 			a.logger.Error("获取 Embedder 失败，向量检索不可用", "err", err)
 			return
 		}
-		sqlDB, err := a.db.DB()
-		if err != nil {
-			a.logger.Error("获取底层 SQL DB 失败，向量检索不可用", "err", err)
-			return
+		vectorSQL := a.vectorDB
+		if vectorSQL == nil {
+			fallback, dbErr := a.db.DB()
+			if dbErr != nil {
+				a.logger.Error("获取底层 SQL DB 失败，向量检索不可用", "err", dbErr)
+				return
+			}
+			vectorSQL = fallback
+			a.logger.Warn("向量库不可用，向量检索回退主库")
 		}
-		rag.InitVectorStore(sqlDB, emb, a.logger)
+		rag.InitVectorStore(vectorSQL, emb, a.logger)
 		vectorStore := rag.GetVectorStore()
 		a.vectorStore.Store(vectorStore)
 		a.logger.Info("向量存储初始化完成")
