@@ -265,6 +265,9 @@ Goink development relies on several AI services (including subscription costs). 
   <a href="https://github.com/NiuToRn" title="NiuToRn">
     <img src="https://avatars.githubusercontent.com/NiuToRn?v=4" width="50" height="50" style="border-radius:50%" alt="NiuToRn" />
   </a>
+  <a href="https://github.com/g1115j" title="g1115j">
+    <img src="https://avatars.githubusercontent.com/g1115j?v=4" width="50" height="50" style="border-radius:50%" alt="g1115j" />
+  </a>
 </p>
 
 <p align="center"><sub>Thanks to everyone who has donated. Full list: <a href="THANKS.md">THANKS.md</a>.</sub></p>

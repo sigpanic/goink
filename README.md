@@ -265,6 +265,9 @@ Goink 开发过程中使用了多种 AI 服务（含订阅费用）。如果 Goi
   <a href="https://github.com/NiuToRn" title="NiuToRn">
     <img src="https://avatars.githubusercontent.com/NiuToRn?v=4" width="50" height="50" style="border-radius:50%" alt="NiuToRn" />
   </a>
+  <a href="https://github.com/g1115j" title="g1115j">
+    <img src="https://avatars.githubusercontent.com/g1115j?v=4" width="50" height="50" style="border-radius:50%" alt="g1115j" />
+  </a>
 </p>
 
 <p align="center"><sub>感谢每一位赞赏的朋友，完整名单见 <a href="THANKS.md">THANKS.md</a>。</sub></p>
