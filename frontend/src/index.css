@@ -52,6 +52,17 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+  /* 存储页数据可视化分类色（设置 → 存储） */
+  --storage-novels: oklch(0.62 0.19 250);
+  --storage-backups: oklch(0.7 0.16 80);
+  --storage-models: oklch(0.6 0.15 160);
+  --storage-runtime: oklch(0.6 0.16 300);
+  --storage-attachments: oklch(0.62 0.18 22);
+  --storage-main-db: oklch(0.55 0.18 262);
+  --storage-logs: oklch(0.68 0.015 260);
+  --storage-user: oklch(0.62 0.11 190);
+  --storage-other: oklch(0.8 0.015 260);
+  --storage-wal: oklch(0.7 0.09 215);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -130,6 +141,16 @@
   --chart-3: oklch(0.6 0.18 80);
   --chart-4: oklch(0.55 0.2 40);
   --chart-5: oklch(0.5 0.15 320);
+  --storage-novels: oklch(0.7 0.15 250);
+  --storage-backups: oklch(0.78 0.14 80);
+  --storage-models: oklch(0.7 0.13 160);
+  --storage-runtime: oklch(0.7 0.14 300);
+  --storage-attachments: oklch(0.7 0.15 22);
+  --storage-main-db: oklch(0.65 0.15 262);
+  --storage-logs: oklch(0.62 0.012 260);
+  --storage-user: oklch(0.7 0.1 190);
+  --storage-other: oklch(0.45 0.012 260);
+  --storage-wal: oklch(0.72 0.09 215);
   --sidebar: oklch(0.17 0.012 258);
   --sidebar-foreground: oklch(0.92 0.003 255);
   --sidebar-primary: oklch(0.65 0.15 255);

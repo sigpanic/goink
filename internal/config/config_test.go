@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/sigpanic/goink/internal/platform"
 	"github.com/sigpanic/goink/internal/testsupport"
 	"github.com/stretchr/testify/require"
 )
@@ -48,4 +49,14 @@ func TestMCPConfigPaths(t *testing.T) {
 	require.Equal(t, filepath.Join(home, ".goink", "mcp_server_config.enc"), MCPServerConfigPath())
 	require.Equal(t, filepath.Join(home, ".goink", "mcp_client_config.enc"), MCPClientConfigPath())
 	require.Equal(t, filepath.Join(home, ".goink", "llm_config.enc"), LLMConfigPath())
+}
+
+func TestVectorDBPath(t *testing.T) {
+	t.Setenv("GOINK_DATA_DIR", t.TempDir())
+	platform.ResetDataDirCache()
+	t.Cleanup(platform.ResetDataDirCache)
+
+	got := VectorDBPath()
+	require.Equal(t, "novel-vectors.db", filepath.Base(got))
+	require.Equal(t, "vectors", filepath.Base(filepath.Dir(got)))
 }

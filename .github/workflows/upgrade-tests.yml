@@ -47,7 +47,10 @@ jobs:
         shell: bash
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/sqlite-amalgamation.zip" "https://www.sqlite.org/2023/sqlite-amalgamation-3440000.zip"
-          unzip -qjo "$RUNNER_TEMP/sqlite-amalgamation.zip" -d "$RUNNER_TEMP/sqlite"
+          # Git for Windows 2.56.1.windows.2 起 Git Bash 不再提供 unzip，改用 Windows 自带 bsdtar；
+          # --strip-components 1 保持原 unzip -j 的摊平语义，否则头文件会落在 sqlite-amalgamation-*/ 子目录里
+          mkdir -p "$RUNNER_TEMP/sqlite"
+          /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/sqlite-amalgamation.zip" -C "$RUNNER_TEMP/sqlite" --strip-components 1
           echo "CGO_CFLAGS=${CGO_CFLAGS} -I${RUNNER_TEMP}/sqlite" >> "$GITHUB_ENV"
 
       - name: Verify frozen migration models

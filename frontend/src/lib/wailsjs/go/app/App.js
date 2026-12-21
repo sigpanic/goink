@@ -326,12 +326,20 @@ export function GetStartupState() {
   return window['go']['app']['App']['GetStartupState']();
 }
 
+export function GetStorageStats() {
+  return window['go']['app']['App']['GetStorageStats']();
+}
+
 export function GetStoryArcs(arg1) {
   return window['go']['app']['App']['GetStoryArcs'](arg1);
 }
 
 export function GetStyleSample(arg1) {
   return window['go']['app']['App']['GetStyleSample'](arg1);
+}
+
+export function GetThanksSponsors(arg1) {
+  return window['go']['app']['App']['GetThanksSponsors'](arg1);
 }
 
 export function GetTimelineEntries(arg1) {
@@ -580,4 +588,8 @@ export function UpdateTimelineEntry(arg1, arg2, arg3) {
 
 export function UpdateVolume(arg1, arg2, arg3) {
   return window['go']['app']['App']['UpdateVolume'](arg1, arg2, arg3);
+}
+
+export function VacuumMainDB() {
+  return window['go']['app']['App']['VacuumMainDB']();
 }

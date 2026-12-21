@@ -1,19 +1,23 @@
 import { useState } from "react";
-import { Settings, Cpu, Info, Plug } from "lucide-react";
+import { Settings, Cpu, HardDrive, Info, Plug, Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import ModelConfigTab from "./ModelConfigTab";
 import GeneralConfigTab from "./GeneralConfigTab";
+import StorageTab from "./storage/StorageTab";
 import AboutTab from "./AboutTab";
 import MCPServerConfigTab from "./mcp_server/MCPServerConfigTab";
+import ThanksTab from "./thanks/ThanksTab";
 
-type Tab = "general" | "model" | "mcp" | "about";
+type Tab = "general" | "storage" | "model" | "mcp" | "about" | "thanks";
 
 // 内容区按 activeTab 映射渲染，避免嵌套三元。
 const TAB_CONTENT: Record<Tab, React.ReactNode> = {
   general: <GeneralConfigTab />,
+  storage: <StorageTab />,
   model: <ModelConfigTab />,
   mcp: <MCPServerConfigTab />,
   about: <AboutTab />,
+  thanks: <ThanksTab />,
 };
 
 interface Props {
@@ -39,6 +43,11 @@ export default function SettingsDialog({
       icon: <Settings className="w-4 h-4" />,
     },
     {
+      id: "storage",
+      label: t("settings.storage.tab"),
+      icon: <HardDrive className="w-4 h-4" />,
+    },
+    {
       id: "model",
       label: t("settings.modelConfig"),
       icon: <Cpu className="w-4 h-4" />,
@@ -52,6 +61,11 @@ export default function SettingsDialog({
       id: "about",
       label: t("settings.about"),
       icon: <Info className="w-4 h-4" />,
+    },
+    {
+      id: "thanks",
+      label: t("thanks.tabTitle"),
+      icon: <Heart className="w-4 h-4" />,
     },
   ];
 
