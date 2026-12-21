@@ -27,6 +27,11 @@ type Migration struct {
 	// PostDBMigrationSteps 用于配置文件等不依赖历史 schema 的迁移，新库也会执行。
 	// 与数据库步骤共用 migrate_state，Key 不可重复；外部资源的备份由步骤负责。
 	PostDBMigrationSteps []Step
+
+	// NonFatal 为 true 时，本 migration 的步骤执行失败只记录日志并继续，不阻塞启动；
+	// 失败仍写入 migrate_state，下次启动重试。只用于可选/派生数据迁移，schema 迁移
+	// 必须保持 false，避免 schema 半迁移后继续运行。
+	NonFatal bool
 }
 
 // DatabaseSteps 返回本组数据库阶段的步骤，不包含全部数据库迁移后的步骤。

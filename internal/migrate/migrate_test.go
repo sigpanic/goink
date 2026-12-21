@@ -352,6 +352,64 @@ func TestRunDatabaseFailurePreventsPostDBSteps(t *testing.T) {
 	}
 }
 
+func TestRunNonFatalMigrationContinues(t *testing.T) {
+	for _, stage := range []string{"database-step", "post-db-step"} {
+		t.Run(stage, func(t *testing.T) {
+			db := openSequentialTestDB(t)
+			original := engine.Registry
+			t.Cleanup(func() { engine.Registry = original })
+
+			optionalErr := errors.New("optional migration failed")
+			var calls []string
+			optional := engine.Migration{Name: "optional", NonFatal: true}
+			stepKey := "optional-db"
+			if stage == "database-step" {
+				optional.NeedsMigration = func(_ *gorm.DB) (bool, error) { return true, nil }
+				optional.PreSchemaSteps = []engine.Step{sequentialTestStep{key: stepKey, run: func(_ *gorm.DB) error {
+					calls = append(calls, stepKey)
+					return optionalErr
+				}}}
+			} else {
+				stepKey = "optional-post"
+				optional.PostDBMigrationSteps = []engine.Step{sequentialTestStep{key: stepKey, run: func(_ *gorm.DB) error {
+					calls = append(calls, stepKey)
+					return optionalErr
+				}}}
+			}
+			engine.Registry = []engine.Migration{
+				optional,
+				{Name: "after", PostDBMigrationSteps: []engine.Step{sequentialTestStep{key: "after-post", run: func(_ *gorm.DB) error {
+					calls = append(calls, "after-post")
+					return nil
+				}}}},
+			}
+
+			if err := Run(db, slog.Default()); err != nil {
+				t.Fatalf("NonFatal 迁移失败不应阻塞启动: %v", err)
+			}
+			if !slices.Contains(calls, "after-post") {
+				t.Fatalf("后续迁移应继续执行: %v", calls)
+			}
+
+			var state engine.MigrateState
+			if err := db.Where("migration = ? AND step = ?", "optional", stepKey).First(&state).Error; err != nil {
+				t.Fatal(err)
+			}
+			if state.Status != "failed" || !strings.Contains(state.Error, optionalErr.Error()) {
+				t.Fatalf("失败状态应记录: %+v", state)
+			}
+
+			calls = nil
+			if err := Run(db, slog.Default()); err != nil {
+				t.Fatalf("重试时仍不应阻塞启动: %v", err)
+			}
+			if !slices.Equal(calls, []string{stepKey}) {
+				t.Fatalf("重试应只执行失败的步骤，已完成步骤不重放: %v", calls)
+			}
+		})
+	}
+}
+
 func openSequentialTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
