@@ -317,7 +317,8 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 		}
 	}()
 
-	// 3. 自动建表
+	// 3. 注册向量分库迁移，再执行全部数据库迁移。
+	registerVectorSplitMigration(a.ctx)
 	if err := migrate.Run(db, a.logger); err != nil {
 		a.logger.Error("数据库迁移失败", "err", err)
 		return fmt.Errorf("数据库迁移失败: %w", err)

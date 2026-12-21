@@ -10,6 +10,7 @@
 - 向量库默认放机器本地的 `goink-local` 持久数据目录，不放在 DataDir 里，避免被 Google Drive / OneDrive 同步。
 - 旧库里的向量通过 ATTACH 直拷到新库，不重新跑 embedding；单本失败才回退为重建。
 - 向量分库注册进现有 `migrate.Run` 的 `PostDBMigrationSteps`，状态记录在 `migrate_state`；迁移标记为 `NonFatal`，失败不阻塞启动。
+- 迁移完成后自动执行一次 VACUUM 回收主库空间；失败非致命，设置页保留“压缩主库”手动兜底。
 - 设置页新增“存储”：统计 DataDir 各分类、每本小说大小、向量库大小，并提供“重建向量”“压缩主库”。
 - 启动失败可降级：向量库打不开时回退到主库，搜索仍可用。
 
@@ -102,7 +103,7 @@
    - 现有主库 schema 版本迁移；
    - 最终 `db.AutoMigrate(models...)`；
    - 按注册顺序执行所有 migration 的 `PostDBMigrationSteps`，其中最后一个是向量分库；
-   - 向量分库的 step 调用 `rag.MigrateLegacyVectors`，`migrate_state` 记录 `running/done/failed`；
+   - 向量分库包含两个 step：`1-copy-legacy-vectors` 调 `rag.MigrateLegacyVectors`，`2-vacuum-main` 回收主库空间；`migrate_state` 分别记录 `running/done/failed`；
    - 失败时如果 `NonFatal` 为 true，只记日志并继续，不让启动失败。
 4. 打开向量库（WAL、`MaxOpenConns(1)`）。
 5. 创建 stores、启动 activity 等。
@@ -197,18 +198,19 @@ rag                  (不依赖 migrate)
 1. 扫描主库 `sqlite_master`，只取纯 `vec_novel_<id>` 表，排除 `_chunks`、`_rowids`、`_vector_*`、`_metadat*` 等 shadow 表。
 2. 每本校验列：`embedding`、`chunk_id`、`content`、`chunk_type`、`chapter_id`、`chunk_index`、`start_position`。
    - 旧 schema（缺 `start_position` 或仍有 `chapter_number`）不拷贝，直接丢弃旧表，交给 `RebuildAll`。
-3. 按小说从现有连接池借一条 `*sql.Conn`，执行 `ATTACH DATABASE <向量库路径> AS vec`。
+3. 从现有连接池借一条 `*sql.Conn`，执行一次 `ATTACH DATABASE <向量库路径> AS vec`，整个迁移复用这条连接。
 4. 在新 schema 建同名 vec0 表，执行列对列的 `INSERT INTO vec.vec_novel_N ... SELECT ... FROM main.vec_novel_N`。
 5. 校验旧表与新表行数。
 6. 校验通过后 `DROP TABLE main.vec_novel_N`；失败则删除新表、保留旧表并返回错误，由 `RunSteps` 记录 `failed`。
-7. `DETACH`，释放 `Conn`。
+7. 全部小说处理完后 `DETACH`，释放 `Conn`。
+8. 第二个 post-DB step `2-vacuum-main`：`PRAGMA wal_checkpoint(TRUNCATE)` → 读 `PRAGMA freelist_count`；为 0 跳过，否则执行 `VACUUM`。
 
 连接策略：
 
 - 从现有池借连接：`sqlDB.Conn(ctx)`，不自己 `sql.Open` 新连接，不绕开 `MaxOpenConns=1`；
-- 按小说借还，ATTACH / CREATE / INSERT / 校验 / DROP / DETACH 在同一 `*sql.Conn` 上完成，然后 `Close()`；
+- 整个拷贝 step 持有一条 `*sql.Conn`，ATTACH 一次，按小说顺序拷贝，结束时 DETACH + `Close()`；
 - 不要在持有 `Conn` 期间调用 gorm：`engine.RunSteps` 在 step 前后要写 `migrate_state`，池里只有一条连接，会死锁；
-- 每本一个短事务/短连接，避免长时间持写锁；SQLite 写串行，第二个连接不会提高吞吐，只会增加锁竞争。
+- 每条 `INSERT ... SELECT` 单本自动提交，避免长时间事务；SQLite 写串行，第二个连接不会提高吞吐，只会增加锁竞争。
 
 注意：`vec0` 的 shadow 表创建和写入都带 schemaName，已用同版本 go-sqlite3 + sqlite-vec 验证 ATTACH + `INSERT ... SELECT` 可用，KNN 结果与旧表一致。
 
@@ -219,7 +221,7 @@ rag                  (不依赖 migrate)
 - 如果旧表和新表同时存在：比较行数；新表 ≥ 旧表则删旧表，否则删新表重拷；
 - 如果只有新表：视为已完成；
 - 如果只有旧表：重新拷贝；
-- 拷贝按单本事务提交，应用中途退出只影响当前本，下次启动继续；
+- 每条 `INSERT ... SELECT` 单本自动提交，应用中途退出只影响当前本，下次启动继续；
 - 全部校验通过前不删旧表，避免丢数据。
 
 `migrate_state` 是迁移的权威记录：
@@ -241,7 +243,8 @@ rag                  (不依赖 migrate)
 - 它只读/删 `vec_novel_*`（派生索引）和写新的向量库文件，不碰 `chapters`、`novels` 和业务表。
 - 拷贝校验通过后才 DROP 旧表；失败保留旧表；即使向量全丢，也能从章节文件重建。
 - 如果本次升级同时触发了其他 `RequiresBackup` 迁移，备份仍会在所有迁移之前发生，并包含旧向量；这是既有迁移的备份，不是向量分库要求的。
-- 迁移只释放主库的 freelist，不会自动缩小文件；要真正缩小，必须手动 VACUUM（见 7.2）。
+- 迁移完成后自动执行 `2-vacuum-main`：先 `wal_checkpoint(TRUNCATE)`，freelist 为 0 则跳过，否则 VACUUM；失败由 `NonFatal` 记录并留待下次启动重试。
+- 设置页仍保留“压缩主库”按钮，作为自动 VACUUM 失败或后续维护的手动兜底。
 
 ## 6. 存储统计
 
@@ -358,16 +361,15 @@ rag                  (不依赖 migrate)
 **安全性**：
 
 - VACUUM 是 SQLite 标准维护操作，事务性执行；中断或失败（如磁盘满）时原库保持完整，不会丢数据；
-- 但需要**约等于库大小的临时空间**，期间持有排他锁，界面应提示“不要操作”；
+- 需要约等于**存活数据**大小的临时空间（分库后约 100 MB，不是原 700 MB），期间持有排他锁；
 - 会重写整个文件，放在 Google Drive / OneDrive 目录里会触发一次完整重新上传（100 MB 而不是 700 MB）；
 - 极少数表如果没有显式 INTEGER PRIMARY KEY，VACUUM 可能改变隐式 rowid；本项目业务表都有显式主键，代码不依赖隐式 rowid。
 
 **行为**：
 
-- 执行前 `PRAGMA wal_checkpoint(TRUNCATE)`；
-- 检查磁盘剩余空间，不足则直接报错，不尝试；
-- 确认框说明临时空间、耗时、期间不要操作；
-- 不做自动 VACUUM。
+- 迁移后自动执行 `2-vacuum-main`：先 `PRAGMA wal_checkpoint(TRUNCATE)`，读 `PRAGMA freelist_count`；为 0 跳过，否则执行 `VACUUM`；
+- 自动 VACUUM 失败由 `NonFatal` 记录为 `failed`，下次启动重试，不阻塞应用；
+- 设置页保留“压缩主库”按钮，作为自动失败或后续维护的手动兜底；手动执行前弹确认，说明临时空间、耗时、期间不要操作。
 
 ### 7.3 压缩向量库（可选）
 
@@ -388,11 +390,12 @@ rag                  (不依赖 migrate)
 | `internal/storage/sqlite.go` | `OpenVectorDB(path) (*sql.DB, error)`：WAL、单连接；调整扩展取消时机 |
 | `internal/migrate/engine/registry.go` | `Migration` 增加 `NonFatal bool`（是否阻塞启动） |
 | `internal/migrate/migrate.go` | 数据库阶段和 post-DB 阶段 `RunSteps` 失败时按 `NonFatal` 决定返回或继续 |
-| `internal/rag/migrate.go`（新增，cgo） | 旧表扫描、schema 校验、按本借 `Conn` 的 ATTACH 直拷、行数校验、幂等 |
-| `app/vector_migration.go`（新增） | 幂等注册 `vector-db-split` migration；私有 step 适配器调用 `rag.MigrateLegacyVectors` |
+| `internal/rag/migrate.go`（新增，cgo） | 旧表扫描、schema 校验、整个 step 持有一条 `Conn` 的 ATTACH 直拷、行数校验、幂等 |
+| `internal/storage/vacuum.go`（新增） | `Vacuum(ctx, *sql.DB)`：WAL checkpoint + freelist 检查 + VACUUM，主库/向量库复用 |
+| `app/vector_migration.go`（新增） | 幂等注册 `vector-db-split` migration；step 适配器调用 `rag.MigrateLegacyVectors` 和 `storage.Vacuum` |
 | `app/handler.go` | 在 `migrate.Run` 前注册向量 migration；打开/注入/关闭向量库；失败回退主库 |
 | `app/startup_state.go` | 增加可选 `message` 字段，显示迁移进度/阶段 |
-| `app/storage.go`（新增） | `GetStorageStats`、`RebuildVectors`、`VacuumMainDB` |
+| `app/storage.go`（新增） | `GetStorageStats`、`RebuildVectors`；VACUUM 复用 `storage.Vacuum` |
 | `internal/storage/stats.go`（新增） | 文件大小、DataDir 分类、每本小说遍历、messages/oplog 逻辑体积 |
 | `internal/rag/refresh_queue.go` | 维护锁，避免重建与后台刷新并发 |
 | `frontend/src/components/startup/StartupOverlay.tsx` | 展示 `message`（如“正在迁移向量索引 3/9”） |
@@ -419,7 +422,7 @@ rag                  (不依赖 migrate)
 - 迁移：旧库向量直拷后行数、内容、KNN 结果一致；重复执行幂等；旧 schema 跳过；模拟失败保留旧表；多 DataDir 哈希隔离；
 - `migrate_state`：成功写 `done`；失败写 `failed` + `error`；重跑跳过 `done`、重试 `failed`/`running`；
 - 启动：迁移失败时仍到 `PhaseReady`，不进入 `PhaseFailed`；向量库不可用时回退主库；
-- 连接：持有 `Conn` 期间不调用 gorm；按本借还；迁移期间 activity 尚未启动；
+- 连接：整个拷贝 step 持有一条 `*sql.Conn`，期间不调用 gorm；迁移期间 activity 尚未启动；
 - 统计：fixture DB 的分类数字、每本小说目录分类、字节口径；
 - 关闭流程两个 DB 都能正常关闭、无 panic。
 
@@ -448,10 +451,10 @@ rag                  (不依赖 migrate)
 - `NonFatal` 只应给可选/派生数据迁移用；schema 迁移误设为 true 会导致 schema 半迁移还继续启动。
 - 迁移在启动阶段同步执行，UI 由 `StartupOverlay` 覆盖，不会卡 UI 线程；但 700 MB 量级会拉长启动时间，需要进度提示。
 - 迁移失败非致命，但 `migrate_state` 为 `failed` 时每次启动都会重试；用快速预检避免长时间无效拷贝。
-- `Conn` 持有期间调用 gorm 会与 `MaxOpenConns=1` 死锁；必须按本借还，状态写入在 step 外。
+- `Conn` 持有期间调用 gorm 会与 `MaxOpenConns=1` 死锁；整个拷贝 step 持有一条 Conn，但不得在持有期间调用 gorm，状态写入在 step 外。
 - 迁移必须发生在 activity、RefreshQueue、agent 启动之前，否则写锁竞争会拖慢启动或触发 `database is locked`。
 - 向量迁移不备份；依赖“校验后才 DROP、失败保留旧表、可从章节重建”。如果以后迁移会改写核心数据，必须重新评估 `RequiresBackup`。
-- VACUUM 需要临时空间和独占时间；只做手动，且有确认。
+- VACUUM 需要临时空间和独占时间；迁移后自动执行一次，失败非致命，设置页保留手动兜底和确认。
 - 跨库事务在 WAL 下非原子；靠“校验 + 幂等 + 保留旧表”兜底。
 - `sqlite_vec.Cancel()` 是全局的，关闭顺序必须统一。
 - 现有测试和 e2e 假设单库，需要同步改夹具。
@@ -464,9 +467,9 @@ rag                  (不依赖 migrate)
 2. `feat(migrate): support non-fatal migrations`
    - `Migration.NonFatal`、`migrate.Run` 两个执行点的失败分支、测试。
 3. `feat(storage): open the vector index as a separate database`
-   - `OpenVectorDB`、handler 接线、关闭顺序、失败降级、启动页进度字段、测试。
+   - `OpenVectorDB`、handler 接线、关闭顺序、失败降级、测试。
 4. `feat(migrate): split legacy vectors via a post-DB migration`
-   - `rag/migrate.go`、app 注册与 step 适配器、ATTACH 直拷、幂等、单本失败回退、启动顺序测试。
+   - `rag/migrate.go`、app 注册与 step 适配器、ATTACH 直拷、`2-vacuum-main`、幂等、单本失败回退、启动顺序测试。
 5. `feat(storage): add usage statistics and maintenance actions`
    - 统计、重建、VACUUM、Wails 绑定、测试。
 6. `feat(settings): add the storage management page`
@@ -476,6 +479,6 @@ rag                  (不依赖 migrate)
 
 - 向量库位置切换（重启生效，配置存 `~/.goink`，不存同步的主库）。
 - 向量索引模型版本标记，换模型时自动全量重建。
-- 自动/增量 VACUUM 策略。
+- 增量 VACUUM 策略（当前为迁移后一次自动 + 手动兜底）。
 - 旧迁移备份清理入口。
 - 消息/操作日志保留策略（单独评估，不混入本阶段）。
