@@ -61,7 +61,7 @@ func (s *vectorVacuumStep) Run(db *gorm.DB, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("获取主库连接: %w", err)
 	}
-	result, err := storage.Vacuum(s.ctx, mainSQL)
+	result, err := storage.Vacuum(s.ctx, mainSQL, config.GlobalDBPath())
 	if err != nil {
 		return err
 	}

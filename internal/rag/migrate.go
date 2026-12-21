@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/sigpanic/goink/internal/platform"
 )
 
 const vectorTablePrefix = "vec_novel_"
@@ -48,6 +50,9 @@ func MigrateLegacyVectors(ctx context.Context, mainSQL *sql.DB, vectorPath strin
 
 	if err := os.MkdirAll(filepath.Dir(vectorPath), 0o755); err != nil {
 		return fmt.Errorf("rag: 创建向量库目录: %w", err)
+	}
+	if err := checkMigrationSpace(ctx, conn, novelIDs, vectorPath, log); err != nil {
+		return err
 	}
 	if _, err := conn.ExecContext(ctx, fmt.Sprintf(
 		"ATTACH DATABASE '%s' AS vec", escapeSQLString(vectorPath),
@@ -100,6 +105,44 @@ func legacyVectorNovelIDs(ctx context.Context, conn *sql.Conn) ([]int64, error) 
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	return ids, nil
+}
+
+func checkMigrationSpace(ctx context.Context, conn *sql.Conn, novelIDs []int64, vectorPath string, log *slog.Logger) error {
+	estimate := estimateLegacyVectorBytes(ctx, conn, novelIDs, log)
+	if estimate == 0 {
+		return nil
+	}
+	free, err := platform.FreeDiskBytes(filepath.Dir(vectorPath))
+	if err != nil {
+		return fmt.Errorf("rag: 检查向量库磁盘空间: %w", err)
+	}
+	need := estimate * 12 / 10
+	if free < need {
+		return fmt.Errorf(
+			"rag: 向量库磁盘空间不足，需要约 %d MB，当前可用 %d MB",
+			need/1024/1024, free/1024/1024,
+		)
+	}
+	return nil
+}
+
+// estimateLegacyVectorBytes 用块数 × 2KB + 正文字节估算旧向量占用。
+func estimateLegacyVectorBytes(ctx context.Context, conn *sql.Conn, novelIDs []int64, log *slog.Logger) int64 {
+	var total int64
+	for _, novelID := range novelIDs {
+		table := fmt.Sprintf("%s%d", vectorTablePrefix, novelID)
+		var count, textBytes int64
+		err := conn.QueryRowContext(ctx, fmt.Sprintf(
+			"SELECT COUNT(*), COALESCE(SUM(LENGTH(CAST(content AS BLOB))), 0) FROM main.%s",
+			quoteIdentifier(table),
+		)).Scan(&count, &textBytes)
+		if err != nil {
+			log.Warn("rag: 估算旧向量大小失败，跳过预检", "table", table, "err", err)
+			continue
+		}
+		total += count*2048 + textBytes
+	}
+	return total
 }
 
 func migrateOneVectorTable(ctx context.Context, conn *sql.Conn, novelID int64, log *slog.Logger) error {

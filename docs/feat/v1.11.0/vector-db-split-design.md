@@ -11,7 +11,7 @@
 - 旧库里的向量通过 ATTACH 直拷到新库，不重新跑 embedding；单本失败才回退为重建。
 - 向量分库注册进现有 `migrate.Run` 的 `PostDBMigrationSteps`，状态记录在 `migrate_state`；迁移标记为 `NonFatal`，失败不阻塞启动。
 - 迁移完成后自动执行一次 VACUUM 回收主库空间；失败非致命，设置页保留“压缩主库”手动兜底。
-- 设置页新增“存储”：统计 DataDir 各分类、每本小说大小、向量库大小，并提供“重建向量”“压缩主库”。
+- 设置页新增“存储”：统计 DataDir 各分类、每本小说大小、向量库大小；每本小说提供“重建索引”（复用现有 `RebuildNovelIndex`），并提供“压缩主库”。
 - 启动失败可降级：向量库打不开时回退到主库，搜索仍可用。
 
 ## 2. 背景与现状
@@ -198,7 +198,8 @@ rag                  (不依赖 migrate)
 1. 扫描主库 `sqlite_master`，只取纯 `vec_novel_<id>` 表，排除 `_chunks`、`_rowids`、`_vector_*`、`_metadat*` 等 shadow 表。
 2. 每本校验列：`embedding`、`chunk_id`、`content`、`chunk_type`、`chapter_id`、`chunk_index`、`start_position`。
    - 旧 schema（缺 `start_position` 或仍有 `chapter_number`）不拷贝，直接丢弃旧表，交给 `RebuildAll`。
-3. 从现有连接池借一条 `*sql.Conn`，执行一次 `ATTACH DATABASE <向量库路径> AS vec`，整个迁移复用这条连接。
+3. 拷贝前用 `块数 × 2KB + SUM(LENGTH(content))` 估算目标向量库体积，检查向量库所在分区剩余空间；不足直接失败，保留旧表。
+4. 从现有连接池借一条 `*sql.Conn`，执行一次 `ATTACH DATABASE <向量库路径> AS vec`，整个迁移复用这条连接。
 4. 在新 schema 建同名 vec0 表，执行列对列的 `INSERT INTO vec.vec_novel_N ... SELECT ... FROM main.vec_novel_N`。
 5. 校验旧表与新表行数。
 6. 校验通过后 `DROP TABLE main.vec_novel_N`；失败则删除新表、保留旧表并返回错误，由 `RunSteps` 记录 `failed`。
@@ -253,9 +254,10 @@ rag                  (不依赖 migrate)
 **总览**
 
 - DataDir 总大小；
-- 主库（含 `-wal`/`-shm`）；
+- 主库（含 `-wal`/`-shm`）、主库页大小、空闲可回收页；
 - 向量库（含 `-wal`/`-shm`，按实际路径）；
 - 本地数据目录 `goink-local`（含未来其他本机数据）；
+- DataDir 分区剩余；临时目录剩余仅用于 VACUUM 预检，默认不在 UI 展示；
 - 其他。
 
 **DataDir 分类**
@@ -318,39 +320,36 @@ rag                  (不依赖 migrate)
 设置 → 存储：
 
 1. 总览卡片：DataDir、主库、向量库、本地数据、其他。
-2. 主库：消息、操作日志、其他。
+2. 主库：活跃 / 空闲可回收、消息、操作日志、其他。
 3. 向量：路径、总大小、每本小说块数与估算。
 4. 小说：每本标题、总大小、正文/大纲、git、其他。
 5. 其他目录：attachments、backups、models、runtime、日志、user。
 6. 配置目录：`~/.goink`。
-7. 操作按钮：重建向量、压缩主库。
+7. 磁盘：只展示 DataDir 分区剩余；临时目录只在 VACUUM 预检失败的原因里出现。
+8. 操作：每本小说行内“重建索引”（复用现有 `RebuildNovelIndex`）、压缩主库；主构成图用 Recharts 横向堆叠条，小说行内用 CSS 小条。
 
 路径以可选中文本展示；“打开目录”可作为后续增强，第一阶段不强制。
 
 ## 7. 维护操作
 
-### 7.1 重建向量
+### 7.1 重建单本索引
 
-**是什么**：删除现有向量表，重新读取所有章节文件，调用 ONNX 重新生成 embedding 并写入向量库。
+**是什么**：对单本小说删除现有向量表，重新读取该小说的章节文件，调用 ONNX 重新生成 embedding。
 
 **什么时候用**：
 
-- 迁移失败或向量库损坏；
+- 某本小说搜索异常或迁移不完整；
 - 更换 embedding 模型后；
-- 用户怀疑搜索结果异常；
-- 清理孤儿表后需要完整索引。
+- 章节被批量修改、索引明显缺失。
 
-**代价**：CPU 密集，章节多时耗时明显；重建期间搜索不可用或结果不完整。
-
-**安全性**：章节正文在 `novels/` 文件里，向量是纯派生数据，删除重建不会丢正文；重建可中断，`RebuildAll` 的覆盖度检查会在下次启动继续补。
+**代价**：CPU 密集；重建期间该小说的搜索不可用或不完整。
 
 **行为**：
 
-- 先清理主库 `novels` 中不存在的孤儿 `vec_novel_*` 表；
-- 再 DROP 所有有效向量表；
-- 调用 `RebuildAll`；
-- 与 RefreshQueue 用维护锁互斥，避免和后台刷新并发；
-- 前端显示进度/禁用按钮。
+- 复用现有 `App.RebuildNovelIndex(novelID)`，不在存储页新增全局重建入口；
+- 与 RefreshQueue 用维护写锁互斥，后台增量刷新会等待；
+- 前端按钮显示 loading，失败 toast；
+- 章节正文在 `novels/` 里，重建不会丢正文。
 
 ### 7.2 压缩主库（VACUUM）
 
@@ -368,8 +367,10 @@ rag                  (不依赖 migrate)
 **行为**：
 
 - 迁移后自动执行 `2-vacuum-main`：先 `PRAGMA wal_checkpoint(TRUNCATE)`，读 `PRAGMA freelist_count`；为 0 跳过，否则执行 `VACUUM`；
+- VACUUM 前预检：分别检查 DataDir 和 `os.TempDir()` 所在分区；各留 `主库大小 × 1.2`，同分区留 `× 2.2`；不足直接返回错误，不进入 VACUUM；
 - 自动 VACUUM 失败由 `NonFatal` 记录为 `failed`，下次启动重试，不阻塞应用；
-- 设置页保留“压缩主库”按钮，作为自动失败或后续维护的手动兜底；手动执行前弹确认，说明临时空间、耗时、期间不要操作。
+- 设置页保留“压缩主库”按钮，作为自动失败或后续维护的手动兜底；手动执行前弹确认，说明临时空间、耗时、期间不要操作；
+- UI 只展示 DataDir 分区剩余；临时目录只在预检失败时作为错误原因出现，不占主界面。
 
 ### 7.3 压缩向量库（可选）
 
@@ -379,7 +380,7 @@ rag                  (不依赖 migrate)
 
 - 扫描向量库中的 `vec_novel_<id>`，与主库 `novels` 的 id 对比；
 - 删除不存在小说的表；
-- 归入“重建向量”流程，或者在存储页单独提供。
+- 第一阶段不做全局清理入口，后续可单独提供；迁移后的 `RebuildAll` 覆盖度检查只补缺失章节，不会删除孤儿表。
 
 ## 8. 代码改动清单
 
@@ -390,16 +391,18 @@ rag                  (不依赖 migrate)
 | `internal/storage/sqlite.go` | `OpenVectorDB(path) (*sql.DB, error)`：WAL、单连接；调整扩展取消时机 |
 | `internal/migrate/engine/registry.go` | `Migration` 增加 `NonFatal bool`（是否阻塞启动） |
 | `internal/migrate/migrate.go` | 数据库阶段和 post-DB 阶段 `RunSteps` 失败时按 `NonFatal` 决定返回或继续 |
-| `internal/rag/migrate.go`（新增，cgo） | 旧表扫描、schema 校验、整个 step 持有一条 `Conn` 的 ATTACH 直拷、行数校验、幂等 |
-| `internal/storage/vacuum.go`（新增） | `Vacuum(ctx, *sql.DB)`：WAL checkpoint + freelist 检查 + VACUUM，主库/向量库复用 |
+| `internal/rag/migrate.go`（新增，cgo） | 旧表扫描、schema 校验、目标分区空间预检、整个 step 持有一条 `Conn` 的 ATTACH 直拷、行数校验、幂等 |
+| `internal/platform/diskspace_*.go`（新增） | `FreeDiskBytes` / `SameVolume`：Windows 与 Unix 分区可用空间 |
+| `internal/storage/vacuum.go`（新增） | `Vacuum(ctx, *sql.DB, dbPath)`：WAL checkpoint + freelist 检查 + DataDir/Temp 双分区预检 + VACUUM，主库/向量库复用 |
 | `app/vector_migration.go`（新增） | 幂等注册 `vector-db-split` migration；step 适配器调用 `rag.MigrateLegacyVectors` 和 `storage.Vacuum` |
 | `app/handler.go` | 在 `migrate.Run` 前注册向量 migration；打开/注入/关闭向量库；失败回退主库 |
 | `app/startup_state.go` | 增加可选 `message` 字段，显示迁移进度/阶段 |
-| `app/storage.go`（新增） | `GetStorageStats`、`RebuildVectors`；VACUUM 复用 `storage.Vacuum` |
-| `internal/storage/stats.go`（新增） | 文件大小、DataDir 分类、每本小说遍历、messages/oplog 逻辑体积 |
-| `internal/rag/refresh_queue.go` | 维护锁，避免重建与后台刷新并发 |
+| `app/storage.go`（新增） | `GetStorageStats`、`VacuumMainDB`；VACUUM 复用 `storage.Vacuum` |
+| `internal/storage/stats.go`（新增） | 文件大小、DataDir 分类、每本小说遍历、messages/oplog 逻辑体积、主库空闲页、DataDir/Temp 剩余 |
+| `internal/rag/refresh_queue.go` | `maintenance` 读写锁：重建单本与后台刷新互斥 |
 | `frontend/src/components/startup/StartupOverlay.tsx` | 展示 `message`（如“正在迁移向量索引 3/9”） |
-| `frontend/src/components/settings/StorageTab.tsx`（新增） | 存储页；i18n zh/en；测试 |
+| `frontend/src/components/settings/GeneralConfigTab.tsx` | 移除原“维护 → 重建索引”区块 |
+| `frontend/src/components/settings/StorageTab.tsx`（新增） | 存储页；每本小说行内重建（复用 `RebuildNovelIndex`）；Recharts + CSS 条形图；i18n zh/en；测试 |
 | `frontend/src/lib/wailsjs` | 由 `make build` / `wails generate module` 重新生成，不手改 |
 
 ## 9. 兼容与降级
@@ -431,7 +434,7 @@ rag                  (不依赖 migrate)
 - 带旧库启动 → 搜索可用；
 - 删除小说 → 向量表被删除；
 - 删除向量库 → 自动重建；
-- 重建向量期间后台刷新不并发写；
+- 单本重建期间后台刷新不并发写；
 - VACUUM 后主库文件明显缩小，数据可读。
 
 **前端**
