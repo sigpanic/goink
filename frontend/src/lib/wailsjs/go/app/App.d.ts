@@ -193,6 +193,8 @@ export function GetSettings():Promise<config.AppSettings>;
 
 export function GetStartupState():Promise<app.StartupState>;
 
+export function GetStorageStats():Promise<storage.StorageStats>;
+
 export function GetStoryArcs(arg1:number):Promise<Array<storyarc.StoryArc>>;
 
 export function GetStyleSample(arg1:number):Promise<style.Sample>;
@@ -322,3 +324,5 @@ export function UpdateStyleSample(arg1:app.UpdateStyleSampleInput):Promise<style
 export function UpdateTimelineEntry(arg1:number,arg2:number,arg3:app.UpdateTimelineEntryInput):Promise<void>;
 
 export function UpdateVolume(arg1:number,arg2:number,arg3:string):Promise<void>;
+
+export function VacuumMainDB():Promise<storage.VacuumResult>;

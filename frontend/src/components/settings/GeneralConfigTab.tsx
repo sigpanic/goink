@@ -16,10 +16,8 @@ import {
   GetAppConfig,
 } from "@/lib/wailsjs/go/app/App";
 import type { update as updateModels } from "@/lib/wailsjs/go/models";
-import { useNovels } from "@/components/novel/useNovels";
 import { useSettings } from "@/components/settings/useSettings";
 import { useSaveGitConfig } from "./useSaveGitConfig";
-import { useRebuildNovelIndex } from "./useRebuildNovelIndex";
 import UpdateDialog from "@/components/update/UpdateDialog";
 import { toastError } from "@/utils/toast";
 import { toErrorMessage } from "@/utils/error";
@@ -27,14 +25,9 @@ import { toErrorMessage } from "@/utils/error";
 export default function GeneralConfigTab() {
   const { t, i18n } = useTranslation();
   const [dataDir, setDataDir] = useState("");
-  // 3.9: novels 走 useNovels query（共享缓存）。
-  const { data: novels = [] } = useNovels();
   // 5.8: settings 走 useSettings query（与 chat/profile 共享 settingsKeys.all 缓存）。
   const settingsQuery = useSettings();
   const saveGitMutation = useSaveGitConfig();
-  const rebuildMutation = useRebuildNovelIndex();
-  const [selectedID, setSelectedID] = useState<number>(0);
-  const [rebuilding, setRebuilding] = useState(false);
   const [gitName, setGitName] = useState("");
   const [gitEmail, setGitEmail] = useState("");
   const [gitSaving, setGitSaving] = useState(false);
@@ -64,12 +57,11 @@ export default function GeneralConfigTab() {
   }, [t]);
 
   // GetSettings: 复用 useSettings query（与 chat/profile 共享 settingsKeys.all 缓存）。
-  // query data ready 后回填 selectedID/gitName/gitEmail。
+  // query data ready 后回填 gitName/gitEmail。
   // GET 错误由全局中间件接管（settings 前缀 → chat.settingsLoadFailed），不在此处理。
   useEffect(() => {
     const s = settingsQuery.data;
     if (!s) return;
-    if (s.last_novel_id) setSelectedID(s.last_novel_id);
     if (s.git_name) setGitName(s.git_name);
     if (s.git_email) setGitEmail(s.git_email);
   }, [settingsQuery.data]);
@@ -86,19 +78,6 @@ export default function GeneralConfigTab() {
       setGitError(toErrorMessage(err, t("settings.saveFailed")));
     } finally {
       setGitSaving(false);
-    }
-  }
-
-  async function handleRebuild() {
-    if (!selectedID) return;
-    setRebuilding(true);
-    try {
-      await rebuildMutation.mutateAsync(selectedID);
-    } catch (err) {
-      console.error("Rebuild failed:", err);
-      toastError(toErrorMessage(err, t("settings.rebuildFailed")));
-    } finally {
-      setRebuilding(false);
     }
   }
 
@@ -214,38 +193,6 @@ export default function GeneralConfigTab() {
             }`}
           >
             English
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-6 space-y-2">
-        <label className="text-xs font-medium text-muted-foreground">
-          {t("settings.maintenance")}
-        </label>
-        <p className="text-[11px] text-muted-foreground">
-          {t("settings.rebuildIndexDesc")}
-        </p>
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedID}
-            onChange={(e) => setSelectedID(Number(e.target.value))}
-            className="h-8 rounded-md border bg-background px-2 text-xs focus:outline-none"
-          >
-            {novels.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.title}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={handleRebuild}
-            disabled={rebuilding || !selectedID}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs border hover:bg-muted transition-colors disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${rebuilding ? "animate-spin" : ""}`}
-            />
-            {rebuilding ? t("settings.rebuilding") : t("settings.rebuildIndex")}
           </button>
         </div>
       </div>
