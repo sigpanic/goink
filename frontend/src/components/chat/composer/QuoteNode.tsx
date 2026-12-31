@@ -36,6 +36,12 @@ export class ChatQuoteNode extends DecoratorNode<ReactElement> {
     return this.__data;
   }
 
+  // setNote 供批注浮层更新引用块，节点数据变化会触发装饰节点重渲染。
+  setNote(note: string): void {
+    const writable = this.getWritable();
+    writable.__data = { ...writable.__data, note };
+  }
+
   createDOM(): HTMLElement {
     const span = document.createElement("span");
     span.className = "inline-block max-w-full align-middle";
@@ -63,7 +69,6 @@ export class ChatQuoteNode extends DecoratorNode<ReactElement> {
     return {
       ...super.exportJSON(),
       type: ChatQuoteNode.getType(),
-      version: 1,
       data: this.__data,
     };
   }

@@ -26,4 +26,5 @@ export interface ComposerHandle {
   setDocFromText(text: string): void;
   setDocFromState(state: unknown): void;
   insertQuote(data: QuoteData): void;
+  updateQuoteNote(id: string, note: string): void;
 }
