@@ -12,6 +12,10 @@ vi.mock("@/lib/wailsjs/runtime/runtime", () => ({
   ClipboardSetText: fixture.copy,
 }));
 vi.mock("@/utils/toast", () => ({ toastError: fixture.toastError }));
+// 引用块显示名依赖章节缓存；测试里不加载真实章节数据。
+vi.mock("@/components/content/fileDescription", () => ({
+  cachedFileDescription: () => ({ title: "第 3 章 转折" }),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();

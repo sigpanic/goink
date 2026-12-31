@@ -45,8 +45,11 @@ import {
   UPDATE_QUOTE_NOTE_COMMAND,
 } from "./commands";
 import type { ComposerHandle, QuoteData } from "./types";
+import { useComposerBridgeStore } from "@/stores/useComposerBridgeStore";
+import { QuoteNovelContext } from "./QuoteNovelContext";
 
 interface Props {
+  novelId: number;
   placeholder: string;
   disabled: boolean;
   onChange: (text: string, quotes: QuoteData[]) => void;
@@ -238,6 +241,18 @@ function EditorBridge({
   }, [editor]);
 
   useEffect(() => {
+    useComposerBridgeStore.getState().setHandler({
+      insertQuote: (data) => {
+        dispatchInUpdate(editor, INSERT_QUOTE_COMMAND, data);
+      },
+      updateQuoteNote: (id, note) => {
+        dispatchInUpdate(editor, UPDATE_QUOTE_NOTE_COMMAND, { id, note });
+      },
+    });
+    return () => useComposerBridgeStore.getState().setHandler(null);
+  }, [editor]);
+
+  useEffect(() => {
     editor.setEditable(!disabled);
   }, [editor, disabled]);
 
@@ -377,12 +392,14 @@ function EditorBridge({
 const ChatRichInput = forwardRef<ComposerHandle, Props>(
   function ChatRichInput(props, ref) {
     return (
-      <LexicalExtensionComposer
-        extension={composerExtension}
-        contentEditable={null}
-      >
-        <EditorBridge {...props} innerRef={ref} />
-      </LexicalExtensionComposer>
+      <QuoteNovelContext.Provider value={props.novelId}>
+        <LexicalExtensionComposer
+          extension={composerExtension}
+          contentEditable={null}
+        >
+          <EditorBridge {...props} innerRef={ref} />
+        </LexicalExtensionComposer>
+      </QuoteNovelContext.Provider>
     );
   },
 );

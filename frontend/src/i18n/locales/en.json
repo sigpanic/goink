@@ -1488,12 +1488,18 @@
     "permanent": "Permanent",
     "smart": "Smart",
     "noOutline": "No outline yet",
+    "addToChat": "Add to chat",
+    "quoteCommentPlaceholder": "Optional: add a note for this quote",
+    "quoteCommentCancel": "Cancel",
+    "quoteCommentConfirm": "Confirm",
+    "quoteTooLong": "Selected text is too long (20000 characters max)",
     "contextMenu": {
       "undo": "Undo",
       "redo": "Redo",
       "cut": "Cut",
       "copy": "Copy",
       "paste": "Paste",
+      "addToChat": "Add to chat",
       "selectAll": "Select All",
       "copyFailed": "Copy failed. Check the system clipboard permission.",
       "pasteFailed": "Paste failed. Check the system clipboard permission."

@@ -7,12 +7,15 @@ import type { attachment } from "@/lib/wailsjs/go/models";
 import { ClipboardSetText } from "@/lib/wailsjs/runtime/runtime";
 import { toastError } from "@/utils/toast";
 import ChatImages from "./ChatImages";
+import QuoteChip from "./composer/QuoteChip";
+import type { QuoteData } from "./composer/types";
 
 interface Props {
   role: "user" | "assistant";
   content: string;
   novelId?: number;
   images?: attachment.Ref[];
+  quotes?: QuoteData[];
   copyable?: boolean;
   sentAt?: string;
 }
@@ -22,15 +25,32 @@ export default memo(function MessageBubble({
   content,
   novelId = 0,
   images = [],
+  quotes = [],
   copyable = false,
   sentAt,
 }: Props) {
   const { t, i18n } = useTranslation();
   const [copying, setCopying] = useState(false);
   const [copiedText, setCopiedText] = useState<string | null>(null);
-  const copied = copiedText === content;
   const isUser = role === "user";
-  const canCopy = copyable && content.trim().length > 0;
+
+  const formatQuote = (quote: QuoteData): string => {
+    const lines =
+      quote.line_start === quote.line_end
+        ? t("chat.quoteLine", { line: quote.line_start })
+        : t("chat.quoteLineRange", {
+            start: quote.line_start,
+            end: quote.line_end,
+          });
+    const parts = [`[${quote.path} · ${lines}]`, quote.quote];
+    if (quote.note) parts.push(`${t("chat.quoteNote")}：${quote.note}`);
+    return parts.join("\n");
+  };
+  const copyText = [...quotes.map(formatQuote), content]
+    .filter((part) => part.trim().length > 0)
+    .join("\n\n");
+  const copied = copiedText === copyText;
+  const canCopy = copyable && copyText.trim().length > 0;
   const date = sentAt ? new Date(sentAt) : null;
   const hasTime = !!sentAt && date !== null && Number.isFinite(date.getTime());
   const timeAgo = useTimeAgo(copyable && hasTime, "message");
@@ -44,7 +64,7 @@ export default memo(function MessageBubble({
   async function copy() {
     setCopying(true);
     try {
-      if (await ClipboardSetText(content)) setCopiedText(content);
+      if (await ClipboardSetText(copyText)) setCopiedText(copyText);
       else toastError(t("chat.copyMessageFailed"));
     } catch {
       toastError(t("chat.copyMessageFailed"));
@@ -63,6 +83,19 @@ export default memo(function MessageBubble({
               : "border-border/30 bg-card text-foreground rounded-bl-md"
           }`}
         >
+          {quotes.length > 0 && (
+            <div className="flex flex-col items-start gap-1">
+              {quotes.map((quote) => (
+                <QuoteChip
+                  key={quote.id}
+                  data={quote}
+                  novelId={novelId}
+                  readOnly
+                  hoverPreview
+                />
+              ))}
+            </div>
+          )}
           {images.length > 0 && (
             <ChatImages novelId={novelId} images={images} />
           )}

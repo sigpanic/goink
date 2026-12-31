@@ -1068,6 +1068,7 @@ export default function ChatPanel({
         turnId: 0,
         userMessage: content,
         userImages: images,
+        ...(quotes.length > 0 ? { userQuotes: quotes } : {}),
         userSentAt: new Date().toISOString(),
         segments: [],
         status: "streaming",

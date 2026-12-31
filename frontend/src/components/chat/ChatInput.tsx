@@ -280,6 +280,7 @@ export default function ChatInput({
       >
         <ChatRichInput
           ref={composerRef}
+          novelId={novelId}
           placeholder={placeholder}
           disabled={disabled}
           onChange={handleDocChange}

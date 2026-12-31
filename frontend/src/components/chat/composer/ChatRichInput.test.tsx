@@ -1,21 +1,30 @@
 import { createRef } from "react";
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import ChatRichInput from "./ChatRichInput";
 import type { ComposerHandle } from "./types";
 
+// 引用块会读章节列表缓存来解析显示名；测试里固定返回章节标题。
+vi.mock("@/components/content/fileDescription", () => ({
+  cachedFileDescription: () => ({ title: "第 3 章 转折" }),
+}));
+
 function renderComposer() {
   const ref = createRef<ComposerHandle>();
   render(
-    <ChatRichInput
-      ref={ref}
-      placeholder="message"
-      disabled={false}
-      onChange={vi.fn()}
-      onSubmit={vi.fn()}
-      onPasteImages={vi.fn()}
-      onKeyCommand={() => false}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <ChatRichInput
+        ref={ref}
+        novelId={7}
+        placeholder="message"
+        disabled={false}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        onPasteImages={vi.fn()}
+        onKeyCommand={() => false}
+      />
+    </QueryClientProvider>,
   );
   return ref;
 }
@@ -43,6 +52,7 @@ describe("ChatRichInput", () => {
       }),
     );
     expect(ref.current?.getQuotes()).toHaveLength(1);
+    expect(screen.getByText(/第 3 章 转折/)).toBeInTheDocument();
 
     await act(async () => ref.current?.updateQuoteNote("q_1", "太拖沓"));
     expect(ref.current?.getQuotes()[0]?.note).toBe("太拖沓");

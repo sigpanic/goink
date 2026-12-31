@@ -1,4 +1,5 @@
 import type { attachment, session } from "@/lib/wailsjs/go/models";
+import type { QuoteData } from "./composer/types";
 
 export interface SendResult {
   success: boolean;
@@ -129,6 +130,7 @@ export interface Turn {
   turnId: number;
   userMessage: string;
   userImages?: attachment.Ref[];
+  userQuotes?: QuoteData[];
   userSentAt?: string;
   assistantSentAt?: string;
   segments: TurnSegment[];
@@ -205,11 +207,13 @@ export function rebuildTurns(messages: session.Message[]): Turn[] {
 
     if (msg.role === "user") {
       const images = parseImages(msg.extra_metadata);
+      const quotes = parseUserQuotes(msg.extra_metadata);
       current = {
         id: `hist_${msg.turn_id}`,
         turnId: msg.turn_id,
         userMessage: msg.content,
         ...(images.length > 0 ? { userImages: images } : {}),
+        ...(quotes.length > 0 ? { userQuotes: quotes } : {}),
         ...(msg.created_at ? { userSentAt: msg.created_at } : {}),
         segments: [],
         status: "done",
@@ -360,6 +364,25 @@ interface ToolDisplay {
   phase: string;
   result?: Record<string, unknown>;
   error?: string;
+}
+
+function parseUserQuotes(extraMetadata?: string): QuoteData[] {
+  if (!extraMetadata) return [];
+  try {
+    const items: unknown = JSON.parse(extraMetadata || "{}").user_context?.items;
+    if (!Array.isArray(items)) return [];
+    return items
+      .filter(
+        (item): item is { type: string; data: QuoteData } =>
+          item?.type === "quote" &&
+          typeof item.data?.id === "string" &&
+          typeof item.data?.path === "string" &&
+          typeof item.data?.quote === "string",
+      )
+      .map((item) => item.data);
+  } catch {
+    return [];
+  }
 }
 
 function parseImages(extraMetadata?: string): attachment.Ref[] {

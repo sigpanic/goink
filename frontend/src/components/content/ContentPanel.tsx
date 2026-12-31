@@ -1175,6 +1175,11 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
               onChange={(v) => handleEditorChange(activeTab.id, v)}
               onMount={handleEditorMount}
               editorTheme={MONACO_THEME[theme]}
+              quoteSource={
+                activeTab.readOnly
+                  ? undefined
+                  : { novelId, path: activeTab.path }
+              }
             />
           ) : viewMode === "outline-edit" ? (
             <ContentEditor
@@ -1184,6 +1189,14 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
               onChange={(v) => handleOutlineEditorChange(activeTab.id, v)}
               onMount={handleEditorMount}
               editorTheme={MONACO_THEME[theme]}
+              quoteSource={
+                activeTab.readOnly
+                  ? undefined
+                  : {
+                      novelId,
+                      path: activeTab.outlinePath ?? activeTab.path,
+                    }
+              }
             />
           ) : (
             <OutlineViewer
