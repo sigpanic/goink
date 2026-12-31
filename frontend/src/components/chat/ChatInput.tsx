@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import type { app } from "@/lib/wailsjs/go/models";
 import ChatImages from "./ChatImages";
 import SlashMenu from "./SlashMenu";
+import ChatRichInput from "./composer/ChatRichInput";
+import type { QuoteData } from "./composer/types";
 import type useChatInputDraft from "./useChatInputDraft";
 
 // charMatch 检查 q 的所有字符是否按顺序出现在 s 中（模糊匹配）
@@ -53,16 +55,15 @@ export default function ChatInput({
 }: Props) {
   const { t } = useTranslation();
   const {
-    textareaRef,
+    composerRef,
     hasContent,
-    setHasContent,
     images,
     isImporting,
     isRemoving,
-    updateImages,
     importImages,
     removeImage,
-    updateText,
+    updateImages,
+    handleDocChange: onDocChange,
     submit,
   } = draft;
 
@@ -94,28 +95,25 @@ export default function ChatInput({
     prevFilterRef.current = "";
   }, []);
 
+  // SlashMenu 以输入框整体矩形为锚点，菜单宽度与输入框一致；
+  // 之前用光标矩形会导致宽度只有 1px、菜单几乎不可见。
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  const updateSlashPos = useCallback(() => {
+    const rect = boxRef.current?.getBoundingClientRect();
+    if (rect) {
+      setSlashPos({ top: rect.top, left: rect.left, width: rect.width });
+    }
+  }, []);
+
   const applySlashSelection = useCallback(
     (cmd: app.SlashCommand) => {
-      const textarea = textareaRef.current;
-      if (!textarea) return;
-      textarea.value = "/" + cmd.name + " ";
-      textarea.focus();
-      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
-      textarea.style.height = "auto";
-      textarea.style.height = Math.min(textarea.scrollHeight, 180) + "px";
-      setHasContent(true);
+      composerRef.current?.setText("/" + cmd.name + " ");
       setActiveCommand(cmd);
       closeSlash();
     },
-    [closeSlash, setHasContent, textareaRef],
+    [closeSlash, composerRef],
   );
-
-  const updateSlashPos = useCallback(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const rect = textarea.getBoundingClientRect();
-    setSlashPos({ top: rect.top, left: rect.left, width: rect.width });
-  }, [textareaRef]);
 
   const checkSlash = useCallback(
     (value: string) => {
@@ -145,6 +143,14 @@ export default function ChatInput({
     [closeSlash, updateSlashPos, onListSlash, slashItems],
   );
 
+  const handleDocChange = useCallback(
+    (text: string, quotes: QuoteData[]) => {
+      onDocChange(text, quotes);
+      checkSlash(text);
+    },
+    [checkSlash, onDocChange],
+  );
+
   // close slash on resize/scroll
   useEffect(() => {
     if (!slashOpen) return;
@@ -158,22 +164,13 @@ export default function ChatInput({
   }, [slashOpen, updateSlashPos]);
 
   const handleSendClick = useCallback(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const value = textarea.value.trim();
-    if (
-      (value || images.length > 0) &&
-      !disabled &&
-      !isImporting &&
-      !isRemoving &&
-      (images.length === 0 || supportsVision)
-    ) {
-      submit(value);
-      setActiveCommand(null);
-      closeSlash();
-    }
+    if (disabled || isImporting || isRemoving) return;
+    if (images.length > 0 && !supportsVision) return;
+    // 是否为空由 submit 读取输入框当前文档判定，避免 Enter 时用到过期的 hasContent。
+    submit();
+    setActiveCommand(null);
+    closeSlash();
   }, [
-    textareaRef,
     disabled,
     images.length,
     isImporting,
@@ -183,55 +180,43 @@ export default function ChatInput({
     closeSlash,
   ]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (slashOpen && filteredItems.length > 0) {
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          setSlashIndex((i) => (i + 1) % filteredItems.length);
-          return;
-        }
-        if (e.key === "ArrowUp") {
-          e.preventDefault();
-          setSlashIndex(
-            (i) => (i - 1 + filteredItems.length) % filteredItems.length,
-          );
-          return;
-        }
-        if (e.key === "Enter" || e.key === "Tab") {
-          e.preventDefault();
-          applySlashSelection(filteredItems[slashIndex]);
-          return;
-        }
-        if (e.key === "Escape") {
-          e.preventDefault();
-          closeSlash();
-          return;
-        }
-      }
+  // 斜杠菜单的按键状态放进 ref，供 Lexical 命令回调读取最新值。
+  const slashStateRef = useRef({
+    open: false,
+    items: [] as app.SlashCommand[],
+    index: 0,
+  });
+  useEffect(() => {
+    slashStateRef.current = {
+      open: slashOpen,
+      items: filteredItems,
+      index: slashIndex,
+    };
+  }, [slashOpen, filteredItems, slashIndex]);
 
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        handleSendClick();
+  const handleComposerKey = useCallback(
+    (key: "ArrowDown" | "ArrowUp" | "Enter" | "Tab" | "Escape"): boolean => {
+      const state = slashStateRef.current;
+      if (!state.open || state.items.length === 0) return false;
+      if (key === "ArrowDown") {
+        setSlashIndex((i) => (i + 1) % state.items.length);
+        return true;
       }
+      if (key === "ArrowUp") {
+        setSlashIndex((i) => (i - 1 + state.items.length) % state.items.length);
+        return true;
+      }
+      if (key === "Enter" || key === "Tab") {
+        applySlashSelection(state.items[state.index]);
+        return true;
+      }
+      if (key === "Escape") {
+        closeSlash();
+        return true;
+      }
+      return false;
     },
-    [
-      slashOpen,
-      filteredItems,
-      slashIndex,
-      handleSendClick,
-      applySlashSelection,
-      closeSlash,
-    ],
-  );
-
-  const handleInput = useCallback(
-    (e: React.FormEvent<HTMLTextAreaElement>) => {
-      const target = e.currentTarget;
-      updateText(target);
-      checkSlash(target.value);
-    },
-    [checkSlash, updateText],
+    [applySlashSelection, closeSlash],
   );
 
   const handleStopClick = useCallback(() => {
@@ -289,28 +274,18 @@ export default function ChatInput({
           </span>
         </div>
       )}
-      <div className="flex items-end gap-2 bg-muted/30 rounded-2xl border px-2 py-2">
-        <textarea
-          ref={textareaRef}
+      <div
+        ref={boxRef}
+        className="flex items-end gap-2 bg-muted/30 rounded-2xl border px-2 py-2"
+      >
+        <ChatRichInput
+          ref={composerRef}
           placeholder={placeholder}
           disabled={disabled}
-          rows={1}
-          onKeyDown={handleKeyDown}
-          onInput={handleInput}
-          onPaste={(e) => {
-            const files = Array.from(e.clipboardData.items)
-              .filter(
-                (item) =>
-                  item.kind === "file" && item.type.startsWith("image/"),
-              )
-              .map((item) => item.getAsFile())
-              .filter((file): file is File => file !== null);
-            if (files.length) {
-              e.preventDefault();
-              void importImages(files);
-            }
-          }}
-          className="flex-1 bg-transparent resize-none text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/50 disabled:text-muted-foreground/40 py-2 px-2 min-h-[28px] max-h-[180px]"
+          onChange={handleDocChange}
+          onSubmit={handleSendClick}
+          onPasteImages={(files) => void importImages(files)}
+          onKeyCommand={handleComposerKey}
         />
         {isLoading && !hasContent && images.length === 0 ? (
           <button

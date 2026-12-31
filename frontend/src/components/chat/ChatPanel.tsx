@@ -14,6 +14,7 @@ import { useChatHistory } from "./useChatHistory";
 import { useSlashCommands } from "./useSlashCommands";
 import type { AgentEvent, Turn, SendResult } from "./types";
 import { AgentEventType, emptySegment, filterSegmentsBySeq } from "./types";
+import type { QuoteData } from "./composer/types";
 import finalizeTurn from "./finalizeTurn";
 import ChatComposer from "./ChatComposer";
 import ChatHeader from "./ChatHeader";
@@ -1034,9 +1035,16 @@ export default function ChatPanel({
     async (
       content: string,
       images: attachment.Ref[] = [],
+      quotes: QuoteData[] = [],
     ): Promise<SendResult> => {
       if (!modelSelection)
         return { success: false, messageSaved: false, sessionId };
+      const context =
+        quotes.length > 0
+          ? JSON.stringify({
+              items: quotes.map((quote) => ({ type: "quote", data: quote })),
+            })
+          : "";
       if (images.length > 0 && !selectedModel?.model?.supports_vision) {
         toastError(t("chat.visionRequired"));
         return { success: false, messageSaved: false, sessionId };
@@ -1120,6 +1128,7 @@ export default function ChatPanel({
             novel_id: novelId,
             message: content,
             images,
+            context,
             model_selection: modelSelection,
           }),
         );
