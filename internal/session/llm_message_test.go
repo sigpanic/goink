@@ -292,6 +292,62 @@ func TestLLMMessageRejectsCorruptMetadataAndStoredDrafts(t *testing.T) {
 	}
 }
 
+func TestLLMRequestMessageRendersUserContext(t *testing.T) {
+	metadata := `{"user_context":{"v":1,"render_v":1,"items":[{"type":"quote","v":1,"data":{"id":"q_1","path":"chapters/012.md","line_start":45,"line_end":47,"quote":"他慢慢地走过去","note":"太拖沓"}}]}}`
+	stored := Message{
+		ID: 1, Role: "user", Content: "改紧一点", ExtraMetadata: metadata,
+		ToFrontend: true, CreatedAt: time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local),
+	}
+
+	raw, err := stored.ToLLMMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw.Content != "改紧一点" {
+		t.Fatalf("stored round trip must keep the original content: %q", raw.Content)
+	}
+
+	request, err := stored.ToLLMRequestMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(request.Content, "[2020-01-02 03:04] 用户引用了以下原文（chapters/012.md，第 45–47 行）：") {
+		t.Fatalf("time prefix or quote header missing: %q", request.Content)
+	}
+	if !strings.Contains(request.Content, "<quote>\n他慢慢地走过去\n</quote>") {
+		t.Fatalf("quote body missing: %q", request.Content)
+	}
+	if !strings.Contains(request.Content, "用户对这段的批注：太拖沓") {
+		t.Fatalf("quote note missing: %q", request.Content)
+	}
+	if !strings.HasSuffix(request.Content, "\n\n改紧一点") {
+		t.Fatalf("user content must follow the rendered context: %q", request.Content)
+	}
+}
+
+func TestLLMRequestMessageRendersContextWithoutContent(t *testing.T) {
+	stored := Message{
+		Role: "user",
+		ExtraMetadata: `{"user_context":{"v":1,"render_v":1,"items":[` +
+			`{"type":"quote","v":1,"data":{"id":"q_1","path":"chapters/003.md","line_start":12,"line_end":12,"quote":"他停了下来。"}}]}}`,
+		ToFrontend: true, CreatedAt: time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local),
+	}
+	request, err := stored.ToLLMRequestMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(request.Content, "[2020-01-02 03:04] 用户引用了以下原文") {
+		t.Fatalf("context was not rendered as the message body: %q", request.Content)
+	}
+}
+
+func TestLLMRequestMessageRejectsBrokenUserContext(t *testing.T) {
+	stored := Message{Role: "user", Content: "x", ExtraMetadata: `{"user_context":"broken"}`}
+	if _, err := stored.ToLLMRequestMessage(); err == nil {
+		t.Fatal("broken user context metadata was silently ignored")
+	}
+}
+
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }

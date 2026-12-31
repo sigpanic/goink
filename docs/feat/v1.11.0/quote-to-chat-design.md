@@ -141,9 +141,16 @@ skill data（迁移时）：`{name, mode, content}`，`content` 同样是快照�
 
 ### 5.1 结构
 
-- 独立包 `internal/usercontext`：schema、白名单解析、渲染器注册表、golden 测试都放一起。
-- 注册表按 `(type, v)` 分派：`map[string]map[int]Renderer`，`Renderer` 输入是该类型的 `data`，输出是纯文本。
-- 编排器按 `render_v` 选择，逐项渲染后按 items 顺序用空行连接。
+分三层，依赖方向单向：`usercontext` → `base`，`usercontext` → `quote` → `base`。
+
+| 包 | 依赖 | 职责 |
+|---|---|---|
+| `internal/usercontext/base` | 标准库 | `Item` 类型、`Codec` 接口、跨类型文本工具（按 rune 截断、标签转义、行号格式化） |
+| `internal/usercontext/quote` | base | 实现 `Codec`：`Data`、校验、版本分派；`render_v1.go` 放 v1 实现 |
+| `internal/usercontext` | base + quote | `Context`、类型注册表、`Parse`/`Decode`/`Render` 编排、`render_v` |
+
+- 子包不反向依赖父包；新增类型 = 新子包实现 `Codec` + 父包注册表加一行 + import。
+- 父包按 `render_v` 选编排器，逐项交给 `Codec.Render`，按 items 顺序用空行连接。
 - 版本号由**后端**在创建消息时写入当前版本；前端只传结构化数据，不能指定版本。
 
 ### 5.2 quote v1

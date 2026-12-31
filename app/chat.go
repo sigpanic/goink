@@ -20,6 +20,7 @@ import (
 	"github.com/sigpanic/goink/internal/llm/adapter"
 	"github.com/sigpanic/goink/internal/rollback"
 	"github.com/sigpanic/goink/internal/session"
+	"github.com/sigpanic/goink/internal/usercontext"
 )
 
 // ChatInput 是一次对话请求的入参。
@@ -28,6 +29,7 @@ type ChatInput struct {
 	NovelID        int64              `json:"novel_id"`
 	Message        string             `json:"message"`
 	Images         []attachment.Ref   `json:"images,omitempty"`
+	Context        string             `json:"context,omitempty"` // 结构化上下文 JSON：引用等
 	ModelSelection llm.ModelSelection `json:"model_selection"`
 }
 
@@ -49,6 +51,10 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 	if len(input.Images) > 0 && !model.SupportsVision {
 		return nil, fmt.Errorf("模型 %s 不支持图片输入，请切换支持视觉的模型", model.ID)
 	}
+	userContext, err := usercontext.Parse(input.Context)
+	if err != nil {
+		return nil, fmt.Errorf("上下文内容无效: %w", err)
+	}
 
 	ctx, cancel := context.WithCancel(a.ctx)
 	defer cancel()
@@ -69,12 +75,17 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 
 	// 3. 新会话自动生成标题（异步，与 agent LLM 调用并发）
 	if isNew && sess.Title == "" {
-		if strings.TrimSpace(input.Message) == "" && len(input.Images) > 0 {
+		titleSeed := strings.TrimSpace(input.Message)
+		if titleSeed == "" {
+			titleSeed = userContext.TitleSeed()
+		}
+		switch {
+		case titleSeed != "":
+			go a.generateTitle(sess.SessionID, titleSeed, selection.AdapterName, selection.ProviderName, selection.ModelID)
+		case len(input.Images) > 0:
 			if err := a.session.UpdateSessionTitle(ctx, sess.SessionID, "图片会话"); err != nil {
 				return nil, err
 			}
-		} else {
-			go a.generateTitle(sess.SessionID, input.Message, selection.AdapterName, selection.ProviderName, selection.ModelID)
 		}
 	}
 
@@ -130,6 +141,7 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 	}
 	if err := chat.NewService(a.session.DB).SaveTurn(ctx, chat.TurnInput{
 		NovelID: sess.NovelID, Model: *model, User: *userMsg, Images: input.Images,
+		UserContext:    userContext,
 		SystemMessages: sysMsgs, SlashInject: slashInject,
 	}); err != nil {
 		return nil, fmt.Errorf("持久化消息失败: %w", err)

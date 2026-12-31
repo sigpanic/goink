@@ -277,6 +277,7 @@ export namespace app {
 	    novel_id: number;
 	    message: string;
 	    images?: attachment.Ref[];
+	    context?: string;
 	    model_selection: adapter.ModelSelection;
 	
 	    static createFrom(source: any = {}) {
@@ -289,6 +290,7 @@ export namespace app {
 	        this.novel_id = source["novel_id"];
 	        this.message = source["message"];
 	        this.images = this.convertValues(source["images"], attachment.Ref);
+	        this.context = source["context"];
 	        this.model_selection = this.convertValues(source["model_selection"], adapter.ModelSelection);
 	    }
 	

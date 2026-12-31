@@ -3,6 +3,7 @@ package chat
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"image"
 	"image/png"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"github.com/sigpanic/goink/internal/config"
 	"github.com/sigpanic/goink/internal/llm/adapter"
 	"github.com/sigpanic/goink/internal/session"
+	"github.com/sigpanic/goink/internal/usercontext"
+	"github.com/sigpanic/goink/internal/usercontext/quote"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -94,4 +97,48 @@ WHEN NEW.to_frontend = 1 BEGIN SELECT RAISE(ABORT, 'write failure'); END`).Error
 	require.EqualValues(t, 5, count)
 	_, _, err = attachment.NewStore(config.AttachmentsDirPath()).Read(7, input.Images[0])
 	require.NoError(t, err)
+}
+
+func TestSaveTurnWithUserContextAllowsEmptyMessage(t *testing.T) {
+	t.Setenv("GOINK_DATA_DIR", t.TempDir())
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "chat.db")), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	require.NoError(t, db.AutoMigrate(&session.Message{}))
+
+	userContext := &usercontext.Context{
+		V:       usercontext.SchemaVersion,
+		RenderV: usercontext.RenderVersion,
+		Items: []usercontext.Item{{
+			Type: quote.Type,
+			V:    quote.RenderVersion,
+			Data: json.RawMessage(`{"id":"q_1","path":"chapters/012.md","line_start":45,"line_end":47,"quote":"他慢慢地走过去","note":"太拖沓"}`),
+		}},
+	}
+	input := TurnInput{
+		NovelID: 7, Model: adapter.ModelInfo{ID: "text"},
+		User: session.Message{
+			SessionID: "chat", TurnID: 1, Role: "user", Version: 1,
+			ToAPI: true, ToFrontend: true, AgentType: "main",
+		},
+		UserContext: userContext,
+	}
+	require.NoError(t, NewService(db).SaveTurn(context.Background(), input))
+
+	var saved session.Message
+	require.NoError(t, db.Last(&saved).Error)
+	require.Empty(t, saved.Content)
+	require.Contains(t, saved.ExtraMetadata, `"user_context"`)
+	require.Contains(t, saved.ExtraMetadata, `"quote":"他慢慢地走过去"`)
+
+	request, err := saved.ToLLMRequestMessage()
+	require.NoError(t, err)
+	require.Contains(t, request.Content, "<quote>\n他慢慢地走过去\n</quote>")
+	require.Contains(t, request.Content, "用户对这段的批注：太拖沓")
+
+	withoutContext := input
+	withoutContext.UserContext = nil
+	require.Error(t, NewService(db).SaveTurn(context.Background(), withoutContext))
 }
