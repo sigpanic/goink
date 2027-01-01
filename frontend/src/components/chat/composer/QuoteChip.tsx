@@ -101,8 +101,18 @@ export default function QuoteChip({
           <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-muted">
             <QuoteIcon className="h-2.5 w-2.5 text-muted-foreground" />
           </span>
-          <span className="shrink-0 text-muted-foreground" title={data.path}>
-            {label} · {lineLabel}
+          <span
+            className="flex shrink-0 items-center gap-1 text-muted-foreground"
+            title={data.path}
+          >
+            {data.index ? (
+              <span className="font-medium text-foreground/70">
+                #{data.index}
+              </span>
+            ) : null}
+            <span>
+              {label} · {lineLabel}
+            </span>
           </span>
           {!expanded && (
             <span className="max-w-[12rem] truncate text-foreground/80">

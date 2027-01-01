@@ -6,7 +6,7 @@ import { toastError } from "@/utils/toast";
 import { errorCodeMessage, toErrorMessage } from "@/utils/error";
 import { AppErr, unwrapResult } from "@/utils/wailsResult";
 import type { SendResult } from "./types";
-import type { ComposerHandle, QuoteData } from "./composer/types";
+import type { ComposerHandle, ComposerItem } from "./composer/types";
 
 // 草稿 localStorage key：新格式保存富文本编辑器状态，旧格式为纯文本，读取时兼容。
 const COMPOSER_PREFIX = "goink_chat_composer_";
@@ -65,7 +65,7 @@ interface Options {
   onSend: (
     message: string,
     images: attachment.Ref[],
-    quotes: QuoteData[],
+    items: ComposerItem[],
   ) => Promise<SendResult>;
 }
 
@@ -203,8 +203,8 @@ export default function useChatInputDraft({
   // handleDocChange 由富文本输入框在每次文档变化时调用：
   // 更新可发送状态，并防抖保存编辑器状态（不是渲染文本）。
   const handleDocChange = useCallback(
-    (text: string, quotes: QuoteData[]) => {
-      setHasContent(text.trim().length > 0 || quotes.length > 0);
+    (text: string, items: ComposerItem[]) => {
+      setHasContent(text.trim().length > 0 || items.length > 0);
       clearDraftTimer();
       draftTimerRef.current = setTimeout(() => {
         draftTimerRef.current = null;
@@ -222,10 +222,11 @@ export default function useChatInputDraft({
     if (removingRef.current) return;
     const composer = composerRef.current;
     if (!composer) return;
-    const content = composer.getText().trim();
-    const quotes = composer.getQuotes();
+    const doc = composer.getDoc();
+    const content = doc.text.trim();
+    const items = doc.items;
     const sentImages = imagesRef.current;
-    if (!content && quotes.length === 0 && sentImages.length === 0) return;
+    if (!content && items.length === 0 && sentImages.length === 0) return;
 
     const snapshot = composer.getState();
     const scope = lastDraftKeyRef.current;
@@ -240,16 +241,13 @@ export default function useChatInputDraft({
     const restore = (sessionId: string) => {
       const target = sessionId || scope;
       const isCurrent = lastDraftKeyRef.current === target;
-      const currentText = isCurrent ? (composerRef.current?.getText() ?? "") : "";
-      const currentQuotes = isCurrent
-        ? (composerRef.current?.getQuotes() ?? [])
-        : [];
+      const currentDoc = isCurrent ? composerRef.current?.getDoc() : undefined;
       const currentImages = isCurrent
         ? imagesRef.current
         : loadImageDraft(target);
       if (
-        currentText.trim() ||
-        currentQuotes.length > 0 ||
+        (currentDoc?.text.trim() ?? "") !== "" ||
+        (currentDoc?.items.length ?? 0) > 0 ||
         currentImages.length > 0
       ) {
         return;
@@ -258,11 +256,11 @@ export default function useChatInputDraft({
       saveImages(target, sentImages);
       if (isCurrent && composerRef.current) {
         composerRef.current.setDocFromState(snapshot);
-        setHasContent(content !== "" || quotes.length > 0);
+        setHasContent(content !== "" || items.length > 0);
       }
     };
 
-    void onSend(content, sentImages, quotes)
+    void onSend(content, sentImages, items)
       .then((result) => {
         if (!result.messageSaved) restore(result.sessionId);
       })

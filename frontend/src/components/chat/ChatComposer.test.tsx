@@ -66,7 +66,8 @@ vi.mock("./composer/ChatRichInput", async () => {
     props: {
       placeholder: string;
       disabled: boolean;
-      onChange: (text: string, quotes: unknown[]) => void;
+      onChange: (text: string, items: unknown[]) => void;
+      onSlashQuery: (query: string | null) => void;
       onSubmit: () => void;
       onPasteImages: (files: File[]) => void;
       onKeyCommand: (key: string) => boolean;
@@ -81,8 +82,7 @@ vi.mock("./composer/ChatRichInput", async () => {
       props.onChange(text, []);
     };
     React.useImperativeHandle(ref, () => ({
-      getText: () => textRef.current,
-      getQuotes: () => [],
+      getDoc: () => ({ text: textRef.current, items: [] }),
       getState: () => ({ text: textRef.current }),
       isEmpty: () => textRef.current.trim() === "",
       clear: () => update(""),
@@ -92,6 +92,7 @@ vi.mock("./composer/ChatRichInput", async () => {
       setDocFromState: (state: unknown) =>
         update((state as { text?: string } | null)?.text ?? ""),
       insertQuote: () => {},
+      insertSkill: () => {},
     }));
     return (
       <textarea

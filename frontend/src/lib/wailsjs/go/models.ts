@@ -1090,6 +1090,7 @@ export namespace app {
 	    name: string;
 	    description: string;
 	    type: string;
+	    path: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SlashCommand(source);
@@ -1100,6 +1101,7 @@ export namespace app {
 	        this.name = source["name"];
 	        this.description = source["description"];
 	        this.type = source["type"];
+	        this.path = source["path"];
 	    }
 	}
 	export class StartupState {

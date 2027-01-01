@@ -60,9 +60,11 @@ export class ChatQuoteNode extends DecoratorNode<ReactElement> {
     return true;
   }
 
-  // 引用内容不参与纯文本统计，斜杠命令判定与发送内容只取用户输入的文字。
+  // 导出文本里保留编号占位 [引用#N]，模型据此知道该位置对应下方注入的引用。
+  // 旧草稿里的节点可能没有编号，此时不输出占位，由后端按数组顺序兜底。
   getTextContent(): string {
-    return "";
+    const index = this.__data.index ?? 0;
+    return index > 0 ? `[引用#${index}]` : "";
   }
 
   exportJSON(): SerializedChatQuoteNode {

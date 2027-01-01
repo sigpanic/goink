@@ -162,6 +162,8 @@
     "stopGeneration": "停止生成",
     "quoteNote": "批注",
     "removeQuote": "移除引用",
+    "removeSkill": "移除技能",
+    "skillReadFailed": "读取技能 {{name}} 失败，未插入",
     "quoteLine": "第 {{line}} 行",
     "quoteLineRange": "第 {{start}}–{{end}} 行",
     "previewImage": "预览 {{name}}",

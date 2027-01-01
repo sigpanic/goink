@@ -14,7 +14,7 @@ import { useChatHistory } from "./useChatHistory";
 import { useSlashCommands } from "./useSlashCommands";
 import type { AgentEvent, Turn, SendResult } from "./types";
 import { AgentEventType, emptySegment, filterSegmentsBySeq } from "./types";
-import type { QuoteData } from "./composer/types";
+import type { ComposerItem } from "./composer/types";
 import finalizeTurn from "./finalizeTurn";
 import ChatComposer from "./ChatComposer";
 import ChatHeader from "./ChatHeader";
@@ -1035,16 +1035,12 @@ export default function ChatPanel({
     async (
       content: string,
       images: attachment.Ref[] = [],
-      quotes: QuoteData[] = [],
+      items: ComposerItem[] = [],
     ): Promise<SendResult> => {
       if (!modelSelection)
         return { success: false, messageSaved: false, sessionId };
-      const context =
-        quotes.length > 0
-          ? JSON.stringify({
-              items: quotes.map((quote) => ({ type: "quote", data: quote })),
-            })
-          : "";
+      // 结构化上下文原样交给后端：offset/placeholder 由输入框导出，后端只做校验与渲染。
+      const context = items.length > 0 ? JSON.stringify({ items }) : "";
       if (images.length > 0 && !selectedModel?.model?.supports_vision) {
         toastError(t("chat.visionRequired"));
         return { success: false, messageSaved: false, sessionId };
@@ -1068,7 +1064,14 @@ export default function ChatPanel({
         turnId: 0,
         userMessage: content,
         userImages: images,
-        ...(quotes.length > 0 ? { userQuotes: quotes } : {}),
+        // 气泡暂只回显引用；技能回显在下一阶段接上。
+        ...(items.some((item) => item.type === "quote")
+          ? {
+              userQuotes: items
+                .filter((item) => item.type === "quote")
+                .map((item) => item.data),
+            }
+          : {}),
         userSentAt: new Date().toISOString(),
         segments: [],
         status: "streaming",

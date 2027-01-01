@@ -169,6 +169,8 @@
     "sendMessage": "Send message",
     "quoteNote": "Note",
     "removeQuote": "Remove quote",
+    "removeSkill": "Remove skill",
+    "skillReadFailed": "Failed to read skill {{name}}; it was not inserted",
     "quoteLine": "Line {{line}}",
     "quoteLineRange": "Lines {{start}}–{{end}}",
     "stopGeneration": "Stop generation",

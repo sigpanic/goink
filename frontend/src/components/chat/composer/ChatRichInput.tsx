@@ -18,6 +18,7 @@ import {
   $getSelection,
   $isElementNode,
   $isRangeSelection,
+  $isTextNode,
   $nodesOfType,
   COMMAND_PRIORITY_EDITOR,
   COMMAND_PRIORITY_HIGH,
@@ -40,11 +41,23 @@ import {
   $isChatQuoteNode,
 } from "./QuoteNode";
 import {
+  ChatSkillNode,
+  $createChatSkillNode,
+  $isChatSkillNode,
+} from "./SkillNode";
+import {
   INSERT_QUOTE_COMMAND,
+  INSERT_SKILL_COMMAND,
   SET_COMPOSER_TEXT_COMMAND,
   UPDATE_QUOTE_NOTE_COMMAND,
 } from "./commands";
-import type { ComposerHandle, QuoteData } from "./types";
+import type {
+  ComposerDoc,
+  ComposerHandle,
+  ComposerItem,
+  QuoteData,
+  SkillData,
+} from "./types";
 import { useComposerBridgeStore } from "@/stores/useComposerBridgeStore";
 import { QuoteNovelContext } from "./QuoteNovelContext";
 
@@ -52,7 +65,8 @@ interface Props {
   novelId: number;
   placeholder: string;
   disabled: boolean;
-  onChange: (text: string, quotes: QuoteData[]) => void;
+  onChange: (text: string, items: ComposerItem[]) => void;
+  onSlashQuery: (query: string | null) => void;
   onSubmit: () => void;
   onPasteImages: (files: File[]) => void;
   onKeyCommand: (key: ComposerKey) => boolean;
@@ -64,37 +78,106 @@ export type ComposerKey = "ArrowDown" | "ArrowUp" | "Enter" | "Tab" | "Escape";
 // 扩展 API 的 composer 配置保持模块级稳定，避免每次渲染重建编辑器。
 const composerExtension = defineExtension({
   name: "goink-chat-composer",
-  nodes: [ChatQuoteNode],
+  nodes: [ChatQuoteNode, ChatSkillNode],
   dependencies: [RichTextExtension, HistoryExtension],
   onError: (error: Error) => {
     throw error;
   },
 });
 
-function readPlainText(editor: LexicalEditor): string {
-  return editor.getEditorState().read(() =>
-    $getRoot()
-      .getChildren()
-      .map((child) => child.getTextContent())
-      .join("\n"),
-  );
+// $readDoc 在 read 上下文内遍历文档，得到纯文本与各节点的占位位置。
+// offset 与后端校验一致，按 Unicode 码点计数；顶层段落之间补一个换行。
+function $readDoc(): ComposerDoc {
+  const items: ComposerItem[] = [];
+  let text = "";
+  let offset = 0;
+
+  const visit = (node: LexicalNode) => {
+    if ($isElementNode(node)) {
+      node.getChildren().forEach(visit);
+      return;
+    }
+    const content = node.getTextContent();
+    if ($isChatQuoteNode(node)) {
+      items.push({
+        type: "quote",
+        offset,
+        placeholder: content,
+        data: node.getData(),
+      });
+    } else if ($isChatSkillNode(node)) {
+      items.push({
+        type: "skill",
+        offset,
+        placeholder: content,
+        data: node.getData(),
+      });
+    }
+    text += content;
+    offset += [...content].length;
+  };
+
+  $getRoot().getChildren().forEach((block, blockIndex) => {
+    if (blockIndex > 0) {
+      text += "\n";
+      offset += 1;
+    }
+    visit(block);
+  });
+
+  // 只去掉尾部空行：前导空白属于用户输入，保留它才能让 offset 与正文对齐。
+  return { text: text.trimEnd(), items };
 }
 
-function readQuotes(editor: LexicalEditor): QuoteData[] {
-  return editor.getEditorState().read(() => {
-    const quotes: QuoteData[] = [];
-    const visit = (node: LexicalNode) => {
-      if ($isChatQuoteNode(node)) {
-        quotes.push(node.getData());
-        return;
-      }
-      if ($isElementNode(node)) {
-        node.getChildren().forEach(visit);
-      }
-    };
-    $getRoot().getChildren().forEach(visit);
-    return quotes;
-  });
+function readDoc(editor: LexicalEditor): ComposerDoc {
+  return editor.getEditorState().read(() => $readDoc());
+}
+
+// $readSlashQuery 返回光标前 /query 的 query 部分；不满足触发条件时返回 null。
+// 要求 / 前是行首或空白，避免把 url、路径里的斜杠当成命令入口。
+function $readSlashQuery(): string | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+  const anchor = selection.anchor;
+  if (anchor.type !== "text") return null;
+  const node = anchor.getNode();
+  if (!$isTextNode(node)) return null;
+  const before = node.getTextContent().slice(0, anchor.offset);
+  const slash = before.lastIndexOf("/");
+  if (slash < 0) return null;
+  const query = before.slice(slash + 1);
+  if (query.includes(" ") || query.includes("\n")) return null;
+  const prev = before[slash - 1];
+  if (prev !== undefined && !/\s/.test(prev)) return null;
+  return query;
+}
+
+// $removeSlashQuery 删除光标前的 /query，选中命令后由插入流程调用。
+function $removeSlashQuery() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return;
+  const anchor = selection.anchor;
+  if (anchor.type !== "text") return;
+  const node = anchor.getNode();
+  if (!$isTextNode(node)) return;
+  const before = node.getTextContent().slice(0, anchor.offset);
+  const slash = before.lastIndexOf("/");
+  if (slash < 0) return;
+  const query = before.slice(slash + 1);
+  if (query.includes(" ")) return;
+  const prev = before[slash - 1];
+  if (prev !== undefined && !/\s/.test(prev)) return;
+  node.spliceText(slash, query.length + 1, "");
+}
+
+// $nextQuoteIndex 取当前消息已有引用的最大编号 +1；清空输入框后自然从 1 重新开始。
+function $nextQuoteIndex(): number {
+  let max = 0;
+  for (const node of $nodesOfType(ChatQuoteNode)) {
+    const index = node.getData().index ?? 0;
+    if (index > max) max = index;
+  }
+  return max + 1;
 }
 
 // $replaceWithText 在 update 上下文内执行，由命令分发调用。
@@ -115,9 +198,8 @@ function $replaceWithText(text: string) {
   if ($isElementNode(last)) last.selectEnd();
 }
 
-// $insertQuoteNode 在 update 上下文内执行，由命令分发调用。
-function $insertQuoteNode(data: QuoteData) {
-  const node = $createChatQuoteNode(data);
+// $insertNode 把节点插到当前选区；没有选区时落到文末。
+function $insertNode(node: LexicalNode) {
   const selection = $getSelection();
   if ($isRangeSelection(selection)) {
     selection.insertNodes([node]);
@@ -130,6 +212,18 @@ function $insertQuoteNode(data: QuoteData) {
     root.append(last);
   }
   last.selectEnd().insertNodes([node]);
+}
+
+// $insertQuoteNode 在 update 上下文内执行，未带编号时按当前最大值分配。
+function $insertQuoteNode(data: QuoteData) {
+  const index = data.index && data.index > 0 ? data.index : $nextQuoteIndex();
+  $insertNode($createChatQuoteNode({ ...data, index }));
+}
+
+// $insertSkillNode 先删掉触发菜单的 /query，再插入技能节点。
+function $insertSkillNode(data: SkillData) {
+  $removeSlashQuery();
+  $insertNode($createChatSkillNode(data));
 }
 
 // dispatchInUpdate 保证命令在 update 上下文内执行，外部句柄调用才能立即生效。
@@ -150,6 +244,7 @@ function EditorBridge({
   placeholder,
   disabled,
   onChange,
+  onSlashQuery,
   onSubmit,
   onPasteImages,
   onKeyCommand,
@@ -158,22 +253,30 @@ function EditorBridge({
   const [showPlaceholder, setShowPlaceholder] = useState(true);
   const callbacksRef = useRef({
     onChange,
+    onSlashQuery,
     onSubmit,
     onPasteImages,
     onKeyCommand,
   });
   useEffect(() => {
-    callbacksRef.current = { onChange, onSubmit, onPasteImages, onKeyCommand };
-  }, [onChange, onSubmit, onPasteImages, onKeyCommand]);
+    callbacksRef.current = {
+      onChange,
+      onSlashQuery,
+      onSubmit,
+      onPasteImages,
+      onKeyCommand,
+    };
+  }, [onChange, onSlashQuery, onSubmit, onPasteImages, onKeyCommand]);
 
   useImperativeHandle(
     innerRef,
     () => ({
-      getText: () => readPlainText(editor),
-      getQuotes: () => readQuotes(editor),
+      getDoc: () => readDoc(editor),
       getState: () => editor.getEditorState().toJSON(),
-      isEmpty: () =>
-        readPlainText(editor).trim() === "" && readQuotes(editor).length === 0,
+      isEmpty: () => {
+        const doc = readDoc(editor);
+        return doc.text.trim() === "" && doc.items.length === 0;
+      },
       clear: () => {
         dispatchInUpdate(editor, SET_COMPOSER_TEXT_COMMAND, "");
       },
@@ -197,6 +300,9 @@ function EditorBridge({
       insertQuote: (data: QuoteData) => {
         dispatchInUpdate(editor, INSERT_QUOTE_COMMAND, data);
       },
+      insertSkill: (data: SkillData) => {
+        dispatchInUpdate(editor, INSERT_SKILL_COMMAND, data);
+      },
       updateQuoteNote: (id: string, note: string) => {
         dispatchInUpdate(editor, UPDATE_QUOTE_NOTE_COMMAND, { id, note });
       },
@@ -211,6 +317,14 @@ function EditorBridge({
         INSERT_QUOTE_COMMAND,
         (data) => {
           $insertQuoteNode(data);
+          return true;
+        },
+        COMMAND_PRIORITY_EDITOR,
+      ),
+      editor.registerCommand(
+        INSERT_SKILL_COMMAND,
+        (data) => {
+          $insertSkillNode(data);
           return true;
         },
         COMMAND_PRIORITY_EDITOR,
@@ -260,23 +374,10 @@ function EditorBridge({
     () =>
       editor.registerUpdateListener(({ editorState }) => {
         editorState.read(() => {
-          const text = $getRoot()
-            .getChildren()
-            .map((child) => child.getTextContent())
-            .join("\n");
-          const quotes: QuoteData[] = [];
-          const visit = (node: LexicalNode) => {
-            if ($isChatQuoteNode(node)) {
-              quotes.push(node.getData());
-              return;
-            }
-            if ($isElementNode(node)) {
-              node.getChildren().forEach(visit);
-            }
-          };
-          $getRoot().getChildren().forEach(visit);
-          setShowPlaceholder(text.trim() === "" && quotes.length === 0);
-          callbacksRef.current.onChange(text, quotes);
+          const doc = $readDoc();
+          setShowPlaceholder(doc.text.trim() === "" && doc.items.length === 0);
+          callbacksRef.current.onChange(doc.text, doc.items);
+          callbacksRef.current.onSlashQuery($readSlashQuery());
         });
       }),
     [editor],

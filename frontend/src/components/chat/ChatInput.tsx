@@ -1,11 +1,13 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
-import { ArrowUp, Square, Zap, Play, Star, Loader2 } from "lucide-react";
+import { ArrowUp, Square, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { app } from "@/lib/wailsjs/go/models";
+import { GetContent } from "@/lib/wailsjs/go/app/App";
+import { toastError } from "@/utils/toast";
+import { toErrorMessage } from "@/utils/error";
 import ChatImages from "./ChatImages";
 import SlashMenu from "./SlashMenu";
 import ChatRichInput from "./composer/ChatRichInput";
-import type { QuoteData } from "./composer/types";
 import type useChatInputDraft from "./useChatInputDraft";
 
 // charMatch 检查 q 的所有字符是否按顺序出现在 s 中（模糊匹配）
@@ -63,7 +65,7 @@ export default function ChatInput({
     importImages,
     removeImage,
     updateImages,
-    handleDocChange: onDocChange,
+    handleDocChange,
     submit,
   } = draft;
 
@@ -72,9 +74,6 @@ export default function ChatInput({
   const [slashFilter, setSlashFilter] = useState("");
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashPos, setSlashPos] = useState({ top: 0, left: 0, width: 0 });
-  const [activeCommand, setActiveCommand] = useState<app.SlashCommand | null>(
-    null,
-  );
 
   const q = slashFilter.toLowerCase();
   // filteredItems 用 score 过滤+排序，与 SlashMenu 渲染列表一致（修复高亮≠选中 bug）
@@ -87,6 +86,8 @@ export default function ChatInput({
 
   // 跟踪上次 filter 值，filter 变化时同步重置 slashIndex（避免 useEffect 异步窗口导致 Enter 取到 undefined）
   const prevFilterRef = useRef("");
+  // Escape 关闭后记住被放弃的 query，避免选区移动时菜单又被同一个 query 弹开。
+  const dismissedRef = useRef<string | null>(null);
 
   const closeSlash = useCallback(() => {
     setSlashOpen(false);
@@ -106,49 +107,62 @@ export default function ChatInput({
     }
   }, []);
 
+  // applySlashSelection 先读出技能正文再插入节点：正文在发送时作为快照随消息落库，
+  // 因此这里读取失败就不插入，避免留下一个没有内容的空技能块。
   const applySlashSelection = useCallback(
     (cmd: app.SlashCommand) => {
-      composerRef.current?.setText("/" + cmd.name + " ");
-      setActiveCommand(cmd);
       closeSlash();
-    },
-    [closeSlash, composerRef],
-  );
-
-  const checkSlash = useCallback(
-    (value: string) => {
-      if (value.length > 0 && value[0] === "/") {
-        const spaceIdx = value.indexOf(" ");
-        if (spaceIdx > 1) {
-          const name = value.slice(1, spaceIdx);
-          setActiveCommand(slashItems.find((c) => c.name === name) ?? null);
-          closeSlash();
+      dismissedRef.current = null;
+      void (async () => {
+        if (!cmd.path) {
+          toastError(t("chat.skillReadFailed", { name: cmd.name }));
           return;
         }
-        setActiveCommand(null);
-        updateSlashPos();
-        const newFilter = value.slice(1);
-        if (newFilter !== prevFilterRef.current) {
-          setSlashIndex(0);
+        try {
+          const content = await GetContent(novelId, cmd.path);
+          if (!content.trim()) {
+            toastError(t("chat.skillReadFailed", { name: cmd.name }));
+            return;
+          }
+          composerRef.current?.insertSkill({
+            name: cmd.name,
+            mode: cmd.type,
+            path: cmd.path,
+            content,
+          });
+        } catch (err) {
+          toastError(
+            toErrorMessage(
+              err,
+              t("chat.skillReadFailed", { name: cmd.name }),
+            ),
+          );
         }
-        prevFilterRef.current = newFilter;
-        setSlashFilter(newFilter);
-        setSlashOpen(true);
-        onListSlash();
-      } else {
-        setActiveCommand(null);
-        closeSlash();
-      }
+      })();
     },
-    [closeSlash, updateSlashPos, onListSlash, slashItems],
+    [closeSlash, composerRef, novelId, t],
   );
 
-  const handleDocChange = useCallback(
-    (text: string, quotes: QuoteData[]) => {
-      onDocChange(text, quotes);
-      checkSlash(text);
+  // handleSlashQuery 由输入框在每次文档/选区变化时回调，query 非空即打开菜单。
+  // 触发条件是「光标前存在 /query」，因此句子中间也能唤出菜单。
+  const handleSlashQuery = useCallback(
+    (query: string | null) => {
+      if (query === null) {
+        dismissedRef.current = null;
+        closeSlash();
+        return;
+      }
+      if (dismissedRef.current === query) return;
+      updateSlashPos();
+      if (query !== prevFilterRef.current) {
+        setSlashIndex(0);
+      }
+      prevFilterRef.current = query;
+      setSlashFilter(query);
+      setSlashOpen(true);
+      onListSlash();
     },
-    [checkSlash, onDocChange],
+    [closeSlash, onListSlash, updateSlashPos],
   );
 
   // close slash on resize/scroll
@@ -168,7 +182,6 @@ export default function ChatInput({
     if (images.length > 0 && !supportsVision) return;
     // 是否为空由 submit 读取输入框当前文档判定，避免 Enter 时用到过期的 hasContent。
     submit();
-    setActiveCommand(null);
     closeSlash();
   }, [
     disabled,
@@ -185,14 +198,16 @@ export default function ChatInput({
     open: false,
     items: [] as app.SlashCommand[],
     index: 0,
+    filter: "",
   });
   useEffect(() => {
     slashStateRef.current = {
       open: slashOpen,
       items: filteredItems,
       index: slashIndex,
+      filter: slashFilter,
     };
-  }, [slashOpen, filteredItems, slashIndex]);
+  }, [slashOpen, filteredItems, slashIndex, slashFilter]);
 
   const handleComposerKey = useCallback(
     (key: "ArrowDown" | "ArrowUp" | "Enter" | "Tab" | "Escape"): boolean => {
@@ -211,6 +226,7 @@ export default function ChatInput({
         return true;
       }
       if (key === "Escape") {
+        dismissedRef.current = state.filter;
         closeSlash();
         return true;
       }
@@ -252,28 +268,6 @@ export default function ChatInput({
           {t(isRemoving ? "chat.removingImages" : "chat.importingImages")}
         </p>
       )}
-      {activeCommand && (
-        <div className="flex items-center mb-1 px-1">
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium ${
-              activeCommand.type === "manual"
-                ? "bg-tag-blue text-tag-blue-foreground"
-                : activeCommand.type === "always"
-                  ? "bg-tag-green text-tag-green-foreground"
-                  : "bg-tag-amber text-tag-amber-foreground"
-            }`}
-          >
-            {activeCommand.type === "manual" ? (
-              <Play className="w-3 h-3" />
-            ) : activeCommand.type === "always" ? (
-              <Star className="w-3 h-3" />
-            ) : (
-              <Zap className="w-3 h-3" />
-            )}
-            {activeCommand.name}
-          </span>
-        </div>
-      )}
       <div
         ref={boxRef}
         className="flex items-end gap-2 bg-muted/30 rounded-2xl border px-2 py-2"
@@ -284,6 +278,7 @@ export default function ChatInput({
           placeholder={placeholder}
           disabled={disabled}
           onChange={handleDocChange}
+          onSlashQuery={handleSlashQuery}
           onSubmit={handleSendClick}
           onPasteImages={(files) => void importImages(files)}
           onKeyCommand={handleComposerKey}
