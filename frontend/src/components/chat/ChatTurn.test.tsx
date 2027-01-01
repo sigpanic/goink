@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { session } from "@/lib/wailsjs/go/models";
 import ChatTurn from "./ChatTurn";
 import { emptySegment, rebuildTurns, type Turn } from "./types";
@@ -68,6 +69,15 @@ function makeTurn(status: Turn["status"]): Turn {
 }
 
 const callbacks = { novelId: 1, onApprove: vi.fn(), onReject: vi.fn() };
+
+// 引用 chip 会通过 useQueryClient 读章节缓存，渲染带上下文的 turn 时需要 provider。
+function renderTurn(turn: Turn) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChatTurn turn={turn} {...callbacks} />
+    </QueryClientProvider>,
+  );
+}
 
 it("restores and displays an image-only user message", () => {
   const [turn] = rebuildTurns([
@@ -350,4 +360,76 @@ it("keeps manual compression turns visible", () => {
   );
   expect(screen.queryByRole("button", { name: "chat.workHistory" })).toBeNull();
   expect(screen.getByText("chat.compressedContext")).toBeVisible();
+});
+
+const inlineQuote = {
+  id: "q_1",
+  index: 1,
+  path: "chapters/012.md",
+  line_start: 1,
+  line_end: 1,
+  quote: "原文",
+} as const;
+
+it("renders inline quote and skill chips at their recorded offsets", () => {
+  const turn: Turn = {
+    ...makeTurn("done"),
+    userMessage: "把 [引用#1] 和 [skill style] 一起改",
+    segments: [],
+    userContext: [
+      { type: "quote", offset: 2, placeholder: "[引用#1]", data: inlineQuote },
+      {
+        type: "skill",
+        offset: 11,
+        placeholder: "[skill style]",
+        data: {
+          name: "style",
+          mode: "manual",
+          path: "skills/style.md",
+          content: "正文",
+        },
+      },
+    ],
+  };
+  renderTurn(turn);
+  // 占位被换成 chip，正文按原位置切开，前后文字都保留。
+  expect(screen.queryByText(/\[引用#1\]/)).toBeNull();
+  expect(screen.queryByText(/\[skill style\]/)).toBeNull();
+  const body = document.querySelector(".whitespace-pre-wrap");
+  expect(body?.textContent).toContain("把 ");
+  expect(body?.textContent).toContain(" 和 ");
+  expect(body?.textContent).toContain(" 一起改");
+  expect(screen.getByText(/第 3 章 转折/)).toBeVisible();
+  expect(screen.getByText("style")).toBeVisible();
+});
+
+it("falls back to chips above the text for items without offsets", () => {
+  const turn: Turn = {
+    ...makeTurn("done"),
+    userMessage: "检查这一段",
+    segments: [],
+    userContext: [{ type: "quote", data: inlineQuote }],
+  };
+  renderTurn(turn);
+  expect(screen.getByText(/第 3 章 转折/)).toBeVisible();
+  expect(screen.getByText("检查这一段")).toBeVisible();
+});
+
+it("copies the placeholder text as-is and appends the quote body", async () => {
+  const turn: Turn = {
+    ...makeTurn("done"),
+    userMessage: "把 [引用#1] 改一下",
+    segments: [],
+    userContext: [
+      { type: "quote", offset: 2, placeholder: "[引用#1]", data: inlineQuote },
+    ],
+  };
+  renderTurn(turn);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "chat.copyMessage" }));
+  });
+  const copied = fixture.copy.mock.calls[0][0] as string;
+  expect(copied).toContain("把 [引用#1] 改一下");
+  expect(copied).toContain("原文");
+  expect(copied).not.toContain("skills/style.md");
 });

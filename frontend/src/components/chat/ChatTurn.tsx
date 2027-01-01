@@ -46,13 +46,13 @@ export default function ChatTurn({
     <div className="space-y-2" data-turn-id={turn.turnId}>
       {(turn.userMessage ||
         turn.userImages?.length ||
-        turn.userQuotes?.length) && (
+        turn.userContext?.length) && (
         <MessageBubble
           role="user"
           content={turn.userMessage}
           novelId={novelId}
           images={turn.userImages}
-          quotes={turn.userQuotes}
+          context={turn.userContext}
           copyable
           sentAt={turn.userSentAt}
         />

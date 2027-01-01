@@ -1064,14 +1064,8 @@ export default function ChatPanel({
         turnId: 0,
         userMessage: content,
         userImages: images,
-        // 气泡暂只回显引用；技能回显在下一阶段接上。
-        ...(items.some((item) => item.type === "quote")
-          ? {
-              userQuotes: items
-                .filter((item) => item.type === "quote")
-                .map((item) => item.data),
-            }
-          : {}),
+        // 乐观 turn 直接用输入框导出的 items，气泡据此把占位换回 chip。
+        ...(items.length > 0 ? { userContext: items } : {}),
         userSentAt: new Date().toISOString(),
         segments: [],
         status: "streaming",
