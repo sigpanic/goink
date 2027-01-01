@@ -36,6 +36,15 @@
   --ease-std: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
+  /* 阴影三级：只随明暗变，不随配色变（深浅两套都在下面按 data-theme 覆盖）。
+     浅色用暖调多层阴影；深色必须带一层 inset 内高光，否则浮层与深底糊成一片。 */
+  --elevation-1:
+    0 1px 2px oklch(0.35 0.03 80 / 0.05), 0 1px 3px oklch(0.35 0.03 80 / 0.04);
+  --elevation-2:
+    0 1px 2px oklch(0.35 0.03 80 / 0.06), 0 8px 24px oklch(0.35 0.03 80 / 0.13);
+  --elevation-3:
+    0 2px 6px oklch(0.35 0.03 80 / 0.07), 0 14px 40px oklch(0.35 0.03 80 / 0.12);
+
   font-family: var(--font-sans);
   color: var(--foreground);
   background: var(--background);
@@ -45,6 +54,16 @@
 
 * {
   border-color: var(--border);
+}
+
+/* 深色下阴影几乎不可见，靠一层内高光把浮层与背景分开 */
+[data-theme="dark"] {
+  --elevation-1:
+    inset 0 1px 0 oklch(1 0 0 / 0.03), 0 1px 2px oklch(0 0 0 / 0.45);
+  --elevation-2:
+    inset 0 1px 0 oklch(1 0 0 / 0.035), 0 4px 14px oklch(0 0 0 / 0.5);
+  --elevation-3:
+    inset 0 1px 0 oklch(1 0 0 / 0.04), 0 12px 36px oklch(0 0 0 / 0.6);
 }
 
 body {
@@ -149,6 +168,9 @@ body {
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --shadow-card: var(--elevation-1);
+  --shadow-paper: var(--elevation-2);
+  --shadow-pop: var(--elevation-3);
 }
 
 @layer base {

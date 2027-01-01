@@ -96,6 +96,8 @@ export default function ContentEditor({
           minimap: { enabled: false },
           lineNumbers: "on",
           scrollBeyondLastLine: false,
+          // 纸面延伸出视口下沿，正文滚到文末时也要留出纸的余白，否则最后一行顶在屏幕底边。
+          padding: { top: 8, bottom: 96 },
           fontSize: 17,
           lineHeight: 30,
           fontFamily: "'Noto Serif SC', 'Source Han Serif SC', serif",
