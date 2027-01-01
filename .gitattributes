@@ -10,3 +10,8 @@ internal/llm/adapter/testdata/stream-replay/** -text
 internal/llm/adapter/anthropic/testdata/** -text
 internal/llm/adapter/gemini/testdata/** -text
 internal/llm/adapter/openairesponses/testdata/** -text
+
+# golden 样本用 requireGolden 做字节级比对，同样禁止自动换行转换。
+# 不设成 -text 时，Windows 上 core.autocrlf=true 会把 LF 转成 CRLF，
+# 导致渲染结果（LF）与 golden（CRLF）不相等。
+*.golden -text
