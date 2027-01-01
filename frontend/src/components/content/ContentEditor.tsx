@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { OnMount } from "@monaco-editor/react";
-import Editor from "@/components/shared/MonacoEditor";
+import Editor from "@/components/monaco/MonacoEditor";
 import EditorContextMenu from "./context-menu/EditorContextMenu";
 import { useEditorContextMenu } from "./context-menu/useEditorContextMenu";
 import SelectionQuoteToolbar, {
@@ -12,7 +12,6 @@ interface Props {
   value: string;
   onChange: (value: string | undefined) => void;
   onMount: OnMount;
-  editorTheme?: string;
   // 位置键 `novelId:path:mode`：按 (tab, mode) 独立保存/恢复 Monaco viewState
   // （滚动 + 光标 + 折叠）。不传则不记忆。
   positionKey?: string;
@@ -27,7 +26,6 @@ export default function ContentEditor({
   value,
   onChange,
   onMount,
-  editorTheme,
   positionKey,
   quoteSource,
 }: Props) {
@@ -91,7 +89,6 @@ export default function ContentEditor({
       <Editor
         height="100%"
         language="plaintext"
-        theme={editorTheme ?? "light"}
         value={value}
         onChange={onChange}
         onMount={handleMount}

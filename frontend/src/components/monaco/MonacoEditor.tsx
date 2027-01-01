@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ensureMonaco } from "@/lib/monaco";
 import { toErrorMessage } from "@/utils/error";
+import { useMonacoTheme } from "./useMonacoTheme";
 
 interface BoundaryProps {
   children: (onReady: () => void) => ReactNode;
@@ -183,6 +184,8 @@ function Preview({ value, label }: { value: string; label: string }) {
 
 export default function MonacoEditor(props: EditorProps) {
   const { t } = useTranslation();
+  // 主题由配色体系统一决定，调用方不再各自维护 light / vs-dark 映射。
+  const { themeName, beforeMount } = useMonacoTheme();
   return (
     <MonacoBoundary
       t={t}
@@ -200,7 +203,12 @@ export default function MonacoEditor(props: EditorProps) {
           {...props}
           width="100%"
           height="100%"
+          theme={themeName}
           loading={<Loading />}
+          beforeMount={(monaco) => {
+            beforeMount(monaco);
+            props.beforeMount?.(monaco);
+          }}
           onMount={(editor, monaco) => {
             onReady();
             props.onMount?.(editor, monaco);
@@ -213,6 +221,7 @@ export default function MonacoEditor(props: EditorProps) {
 
 export function DiffEditor(props: DiffEditorProps) {
   const { t } = useTranslation();
+  const { themeName, beforeMount } = useMonacoTheme();
   return (
     <MonacoBoundary
       t={t}
@@ -236,7 +245,12 @@ export function DiffEditor(props: DiffEditorProps) {
           {...props}
           width="100%"
           height="100%"
+          theme={themeName}
           loading={<Loading />}
+          beforeMount={(monaco) => {
+            beforeMount(monaco);
+            props.beforeMount?.(monaco);
+          }}
           onMount={(editor, monaco) => {
             onReady();
             props.onMount?.(editor, monaco);

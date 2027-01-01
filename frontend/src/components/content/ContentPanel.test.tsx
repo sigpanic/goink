@@ -128,7 +128,7 @@ vi.mock("@/components/Markdown", () => ({
   default: ({ content }: any) => <div data-testid="markdown">{content}</div>,
 }));
 
-vi.mock("@/components/shared/MonacoEditor", () => ({
+vi.mock("@/components/monaco/MonacoEditor", () => ({
   DiffEditor: ({ original, modified, options }: any) => (
     <div
       data-testid="diff-editor"

@@ -1,17 +1,7 @@
-import { DiffEditor } from "@/components/shared/MonacoEditor";
+import { DiffEditor } from "@/components/monaco/MonacoEditor";
 import { FileCode, FileText } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import {
-  useThemeStore,
-  resolveTheme,
-  type ResolvedTheme,
-} from "@/stores/useThemeStore";
 import { useGitStore } from "./useGitStore";
-
-const MONACO_THEME: Record<ResolvedTheme, string> = {
-  light: "light",
-  dark: "vs-dark",
-};
 
 const DIFF_OPTIONS = {
   minimap: { enabled: false },
@@ -33,7 +23,6 @@ function getLanguage(path: string): string {
 
 export default function GitCommitView() {
   const { t } = useTranslation();
-  const { theme } = useThemeStore();
   // 3.8 后续：file 迁 useGitStore，GitCommitView 自己订阅（原由 WorkspaceView 透传 prop）。
   const file = useGitStore((s) => s.selectedGitFile);
 
@@ -65,7 +54,6 @@ export default function GitCommitView() {
         <DiffEditor
           height="100%"
           language={getLanguage(file.path)}
-          theme={MONACO_THEME[resolveTheme(theme)]}
           original={file.original}
           modified={file.modified}
           options={DIFF_OPTIONS}

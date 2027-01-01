@@ -11,12 +11,20 @@ import type { DiffEditorProps, EditorProps } from "@monaco-editor/react";
 import MonacoEditor, { DiffEditor } from "./MonacoEditor";
 
 const mocks = vi.hoisted(() => ({
-  ensureMonaco: vi.fn<() => Promise<void>>(),
+  ensureMonaco: vi.fn<() => Promise<unknown>>(),
   mount: true,
   crash: false,
 }));
 
 vi.mock("@/lib/monaco", () => ({ ensureMonaco: mocks.ensureMonaco }));
+// 主题注册要读写真实 DOM 上的 CSS 变量并要求 monaco 实例已加载，
+// 与这里要验证的加载/失败/重试流程无关，固定成一个主题名。
+vi.mock("./useMonacoTheme", () => ({
+  useMonacoTheme: () => ({
+    themeName: "goink-paper-light",
+    beforeMount: () => undefined,
+  }),
+}));
 vi.mock("@monaco-editor/react", () => ({
   default: function MockEditor(props: EditorProps) {
     const onMount = useRef(props.onMount);

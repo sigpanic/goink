@@ -12,3 +12,6 @@ self.MonacoEnvironment = {
 };
 
 loader.config({ monaco });
+
+// 供 lib/monaco 的 ensureMonaco 在加载完成后把实例交回调用方（主题注册需要用到）。
+export { monaco };

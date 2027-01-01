@@ -13,12 +13,10 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.546 0.245 262.881);
   --primary-foreground: oklch(0.985 0 0);
-  --primary-soft: color-mix(in oklab, oklch(0.546 0.245 262.881) 8%, transparent);
-  --primary-soft-2: color-mix(
-    in oklab,
-    oklch(0.546 0.245 262.881) 16%,
-    transparent
-  );
+  /* 淡底统一用 oklch 带 alpha 表达：与 paper 写法一致，也让运行时读变量
+     换算编辑器主题时能被标准颜色解析器读懂（color-mix 无法被解析）。 */
+  --primary-soft: oklch(0.546 0.245 262.881 / 0.08);
+  --primary-soft-2: oklch(0.546 0.245 262.881 / 0.16);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -33,7 +31,7 @@
   --border-strong: oklch(0.86 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  --hover: color-mix(in oklab, oklch(0.145 0 0) 4%, transparent);
+  --hover: oklch(0.145 0 0 / 0.04);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -113,8 +111,8 @@
   --popover-foreground: oklch(0.88 0.003 255);
   --primary: oklch(0.65 0.15 255);
   --primary-foreground: oklch(0.15 0.02 255);
-  --primary-soft: color-mix(in oklab, oklch(0.65 0.15 255) 12%, transparent);
-  --primary-soft-2: color-mix(in oklab, oklch(0.65 0.15 255) 24%, transparent);
+  --primary-soft: oklch(0.65 0.15 255 / 0.12);
+  --primary-soft-2: oklch(0.65 0.15 255 / 0.24);
   --secondary: oklch(0.23 0.012 258);
   --secondary-foreground: oklch(0.94 0.003 255);
   --muted: oklch(0.23 0.012 258);
@@ -129,7 +127,7 @@
   --border-strong: oklch(0.42 0.012 255);
   --input: oklch(0.28 0.012 258);
   --ring: oklch(0.65 0.15 255);
-  --hover: color-mix(in oklab, oklch(0.94 0.003 255) 6%, transparent);
+  --hover: oklch(0.94 0.003 255 / 0.06);
   --chart-1: oklch(0.65 0.15 255);
   --chart-2: oklch(0.55 0.15 180);
   --chart-3: oklch(0.6 0.18 80);
