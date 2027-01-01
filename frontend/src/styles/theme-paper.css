@@ -1,6 +1,8 @@
 /* paper 配色：暖纸底 + 墨青品牌色，新用户默认使用。
    浅色与深色放在同一文件里，是为了改一处明度时能顺手对照另一处的关系——
-   深色并非独立设计，而是同一色相把 L 压低、C 略降的结果。 */
+   深色并非独立设计，而是同一色相把 L 压低、C 略降的结果。
+   深色四层表面统一用暖色相 75（浅色是 88.6，低明度下两者视觉接近）：
+   若沿用中性冷灰，深色就只剩明度差，和 classic 深色混同、暖纸不成立。 */
 
 [data-palette="paper"][data-theme="light"] {
   --background: oklch(0.95 0.01 81.8);
@@ -87,24 +89,24 @@
 }
 
 [data-palette="paper"][data-theme="dark"] {
-  --background: oklch(0.19 0.005 248.1);
+  --background: oklch(0.19 0.006 75);
   --foreground: oklch(0.917 0.017 84.6);
-  --surface: oklch(0.237 0.006 236.8);
+  --surface: oklch(0.237 0.008 75);
   --surface-foreground: oklch(0.917 0.017 84.6);
-  --card: oklch(0.27 0.008 240.2);
+  --card: oklch(0.27 0.009 75);
   --card-foreground: oklch(0.917 0.017 84.6);
-  --popover: oklch(0.282 0.008 240.1);
+  --popover: oklch(0.282 0.009 75);
   --popover-foreground: oklch(0.917 0.017 84.6);
   --primary: oklch(0.744 0.055 202);
   --primary-foreground: oklch(0.174 0.008 229.4);
   --primary-soft: oklch(0.744 0.055 202 / 0.14);
   --primary-soft-2: oklch(0.744 0.055 202 / 0.24);
-  --secondary: oklch(0.266 0.006 236.8);
+  --secondary: oklch(0.266 0.008 75);
   --secondary-foreground: oklch(0.884 0.018 84.6);
-  --muted: oklch(0.266 0.006 236.8);
+  --muted: oklch(0.266 0.008 75);
   --muted-foreground: oklch(0.698 0.022 84.6);
   --subtle-foreground: oklch(0.533 0.018 82.8);
-  --accent: oklch(0.266 0.006 236.8);
+  --accent: oklch(0.266 0.008 75);
   --accent-foreground: oklch(0.884 0.018 84.6);
   --destructive: oklch(0.64 0.131 32.6);
   --destructive-foreground: oklch(0.174 0.008 229.4);
@@ -119,7 +121,7 @@
   --chart-3: oklch(0.774 0.092 73.9);
   --chart-4: oklch(0.738 0.083 148.3);
   --chart-5: oklch(0.691 0.085 41.7);
-  --sidebar: oklch(0.215 0.006 236.9);
+  --sidebar: oklch(0.215 0.007 75);
   --sidebar-foreground: oklch(0.917 0.017 84.6);
   --sidebar-primary: oklch(0.744 0.055 202);
   --sidebar-primary-foreground: oklch(0.174 0.008 229.4);
@@ -163,7 +165,7 @@
   --warning: oklch(0.774 0.092 73.9 / 0.13);
   --warning-foreground: oklch(0.774 0.092 73.9);
   --warning-border: oklch(0.774 0.092 73.9 / 0.25);
-  --contribution-0: oklch(0.266 0.009 248.2);
+  --contribution-0: oklch(0.266 0.008 75);
   --contribution-1: oklch(0.343 0.027 153);
   --contribution-2: oklch(0.459 0.05 152.4);
   --contribution-3: oklch(0.585 0.071 150.8);
