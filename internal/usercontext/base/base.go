@@ -7,10 +7,17 @@ package base
 import "encoding/json"
 
 // Item 是写入 messages.extra_metadata.user_context.items 的联合项。
+//
+// Offset 与 Placeholder 描述该项在用户消息正文中的位置，只用于前端展示，
+// 不参与模型渲染：Offset 是占位起始的码点下标，Placeholder 是占位文本本身，
+// 展示时按 content[Offset:Offset+len(Placeholder)] 替换成 chip。
+// 两者缺省（0 与空串）表示旧数据没有位置信息，展示回退到「chip 在上」。
 type Item struct {
-	Type string          `json:"type"`
-	V    int             `json:"v"`
-	Data json.RawMessage `json:"data"`
+	Type        string          `json:"type"`
+	V           int             `json:"v"`
+	Offset      int             `json:"offset"`
+	Placeholder string          `json:"placeholder,omitempty"`
+	Data        json.RawMessage `json:"data"`
 }
 
 // Codec 由每种上下文类型的子包实现。

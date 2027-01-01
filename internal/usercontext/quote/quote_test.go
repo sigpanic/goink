@@ -24,6 +24,7 @@ func TestCodecParseCanonicalizes(t *testing.T) {
 	var data Data
 	require.NoError(t, json.Unmarshal(item.Data, &data))
 	require.Equal(t, "q_1", data.ID)
+	require.Equal(t, 1, data.Index)
 	require.Equal(t, "chapters/012.md", data.Path)
 	require.Equal(t, "他慢慢地走过去……", data.Quote)
 	require.Equal(t, "这句太拖沓", data.Note)

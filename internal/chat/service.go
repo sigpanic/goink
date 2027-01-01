@@ -27,7 +27,6 @@ type TurnInput struct {
 	Images         []attachment.Ref
 	UserContext    *usercontext.Context
 	SystemMessages *agentcfg.SystemMessages
-	SlashInject    string
 }
 
 func (s *Service) SaveTurn(ctx context.Context, input TurnInput) error {
@@ -62,14 +61,6 @@ func (s *Service) SaveTurn(ctx context.Context, input TurnInput) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if input.SystemMessages != nil {
 			if err := writeSystemMessages(tx, user.SessionID, user.TurnID, input.SystemMessages); err != nil {
-				return err
-			}
-		}
-		if input.SlashInject != "" {
-			if err := tx.Create(&session.Message{
-				SessionID: user.SessionID, TurnID: user.TurnID, Role: "user",
-				Content: input.SlashInject, Version: user.Version, ToAPI: true, ToFrontend: false, AgentType: "main",
-			}).Error; err != nil {
 				return err
 			}
 		}

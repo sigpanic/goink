@@ -38,24 +38,21 @@ func TestSaveTurnWithImages(t *testing.T) {
 		User:           session.Message{SessionID: "chat", TurnID: 1, Role: "user", Version: 1, ToAPI: true, ToFrontend: true, AgentType: "main"},
 		Images:         []attachment.Ref{{AttachmentID: meta.ID, Variant: attachment.Standard}},
 		SystemMessages: &agentcfg.SystemMessages{Identity: "identity", Catalog: "catalog"},
-		SlashInject:    "skill instructions",
 	}
 	service := NewService(db)
 	require.NoError(t, service.SaveTurn(context.Background(), input))
 	var rows []session.Message
 	require.NoError(t, db.Order("id").Find(&rows).Error)
-	require.Len(t, rows, 4)
+	require.Len(t, rows, 3)
 	require.Equal(t, "identity", rows[0].Content)
 	require.Equal(t, "catalog", rows[1].Content)
-	require.Equal(t, "skill instructions", rows[2].Content)
-	require.False(t, rows[2].ToFrontend)
-	require.True(t, rows[3].ToFrontend)
-	message, err := rows[3].ToLLMMessage()
+	require.True(t, rows[2].ToFrontend)
+	message, err := rows[2].ToLLMMessage()
 	require.NoError(t, err)
 	require.Empty(t, message.Content)
 	require.Equal(t, input.Images, message.Images)
 	require.Empty(t, message.ImageInputs)
-	require.NotContains(t, rows[3].ExtraMetadata, "base64")
+	require.NotContains(t, rows[2].ExtraMetadata, "base64")
 
 	for _, tc := range []struct {
 		name string
@@ -75,12 +72,12 @@ func TestSaveTurnWithImages(t *testing.T) {
 			require.Error(t, service.SaveTurn(context.Background(), invalid))
 			var count int64
 			require.NoError(t, db.Model(&session.Message{}).Count(&count).Error)
-			require.EqualValues(t, 4, count)
+			require.EqualValues(t, 3, count)
 		})
 	}
 
 	text := input
-	text.Images, text.SystemMessages, text.SlashInject = nil, nil, ""
+	text.Images, text.SystemMessages = nil, nil
 	text.User.Content = "继续"
 	text.User.ExtraMetadata = `{"audit":"keep"}`
 	require.NoError(t, service.SaveTurn(context.Background(), text))
@@ -94,7 +91,7 @@ WHEN NEW.to_frontend = 1 BEGIN SELECT RAISE(ABORT, 'write failure'); END`).Error
 	require.Error(t, service.SaveTurn(context.Background(), input))
 	var count int64
 	require.NoError(t, db.Model(&session.Message{}).Count(&count).Error)
-	require.EqualValues(t, 5, count)
+	require.EqualValues(t, 4, count)
 	_, _, err = attachment.NewStore(config.AttachmentsDirPath()).Read(7, input.Images[0])
 	require.NoError(t, err)
 }

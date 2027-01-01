@@ -33,7 +33,7 @@ func TestRenderJoinsItemsInOrder(t *testing.T) {
 func TestRenderSkipsUnknownType(t *testing.T) {
 	ctx := &Context{
 		V: SchemaVersion, RenderV: RenderVersion,
-		Items: []Item{{Type: "skill", V: 1, Data: json.RawMessage(`{}`)}},
+		Items: []Item{{Type: "foo", V: 1, Data: json.RawMessage(`{}`)}},
 	}
 	got, err := Render(ctx)
 	require.NoError(t, err)

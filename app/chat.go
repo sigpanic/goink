@@ -51,7 +51,7 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 	if len(input.Images) > 0 && !model.SupportsVision {
 		return nil, fmt.Errorf("模型 %s 不支持图片输入，请切换支持视觉的模型", model.ID)
 	}
-	userContext, err := usercontext.Parse(input.Context)
+	userContext, err := usercontext.Parse(input.Context, input.Message)
 	if err != nil {
 		return nil, fmt.Errorf("上下文内容无效: %w", err)
 	}
@@ -105,21 +105,7 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 		defer a.commitAIChanges(repo, turnID, sess.SessionID, model.Name)
 	}
 
-	// 6. 解析 / 命令（skill 或 quick command），构建注入内容
-	var slashInject string
-	var injectName string
-	if strings.HasPrefix(input.Message, "/") {
-		parts := strings.Fields(input.Message)
-		if len(parts) > 0 {
-			cmdName := strings.TrimPrefix(parts[0], "/")
-			if inj, name := a.resolveSlashCommand(input.NovelID, cmdName); inj != "" {
-				slashInject = inj
-				injectName = name
-			}
-		}
-	}
-
-	// 7. 持久化本轮消息（事务：System 消息 + slash inject + 用户消息原子写入）
+	// 6. 持久化本轮消息（事务：System 消息 + 用户消息原子写入）
 	// system 消息在事务外构建（compress 模式），避免事务内读 DB 导致 SQLite 单连接死锁
 	var sysMsgs *agentcfg.SystemMessages
 	if isNew {
@@ -142,7 +128,7 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 	if err := chat.NewService(a.session.DB).SaveTurn(ctx, chat.TurnInput{
 		NovelID: sess.NovelID, Model: *model, User: *userMsg, Images: input.Images,
 		UserContext:    userContext,
-		SystemMessages: sysMsgs, SlashInject: slashInject,
+		SystemMessages: sysMsgs,
 	}); err != nil {
 		return nil, fmt.Errorf("持久化消息失败: %w", err)
 	}
@@ -154,17 +140,13 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 		a.activity.AddActivity(ctx, activity.ActivityDelta{ConversationTurns: 1})
 	}
 
-	if injectName != "" {
-		a.logger.Info("slash injected", "name", injectName, "session", sess.SessionID)
-	}
-
-	// 8. 构建消息列表：全部来自 DB（含系统消息/历史/用户消息）
+	// 7. 构建消息列表：全部来自 DB（含系统消息/历史/用户消息）
 	messages, err := a.loadLLMMessages(ctx, sess.SessionID, sess.ActiveVersion)
 	if err != nil {
 		return nil, fmt.Errorf("加载 API 消息失败: %w", err)
 	}
 
-	// 9. 运行 Agent 循环
+	// 8. 运行 Agent 循环
 	wails.EventsEmit(ctx, "chat:started", map[string]any{
 		"session_id": sess.SessionID,
 		"turn_id":    turnID,
@@ -185,7 +167,7 @@ func (a *App) Chat(input ChatInput) (*ChatResult, error) {
 		ReasoningEffort: selection.ReasoningEffort,
 	})
 
-	// 10. 最终回复已由 agent.Run() 内部 appendMsg 持久化，此处不重复存储
+	// 9. 最终回复已由 agent.Run() 内部 appendMsg 持久化，此处不重复存储
 	if runErr != nil {
 		a.logger.Error("对话失败", "err", runErr)
 		outcome, saveErr := a.saveChatOutcome(sess.SessionID, turnID, runErr)

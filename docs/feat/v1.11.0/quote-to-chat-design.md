@@ -50,7 +50,7 @@ Issue #101 的诉求：生成内容后经常要改个别句子，如果能把某
 1. 在正文或大纲编辑模式下选中一段文字。
 2. 选区末尾上方（空间不足时下方）浮出「添加到对话」按钮。
 3. 点击按钮：引用插入聊天输入框，选区旁弹出批注浮层。
-4. 批注可选：输入即写入引用节点，不设确定/取消；失焦或关闭浮层不撤销已输入内容，Esc 只关闭浮层。
+4. 批注可选：浮层内输入后点「确定」才写回引用块；取消、Esc、点击浮层外都丢弃。输入过程不触发编辑器更新，避免焦点被抢回输入框。
 5. 用户在输入框继续写指令，Enter 发送（Shift+Enter 换行）。
 6. 发送后输入框与引用一起清空；消息气泡里显示折叠引用块 + 批注。
 
@@ -224,7 +224,7 @@ skill data（迁移时）：`{name, mode, content}`，`content` 同样是快照�
 
 - `types.ts` 的 rebuild 路径解析 `extra_metadata.user_context.items`，挂到 turn 上；实时发送的 turn 也要立刻带上，否则刚发出的一轮要刷新才出现。
 - `MessageBubble` 只读 items 渲染折叠块，不回退解析 `content`。
-- 折叠态一行：引号图标 + `chapters/012.md · 第 45–47 行` + 字数；有批注时下一行小字直接显示批注（批注是用户自己的表达，默认可见）。
+- 折叠态一行：引号图标 + 章节名称（来自章节列表缓存，缺失时回退 path） · 行号 + 字数；有批注时下一行小字直接显示批注（批注是用户自己的表达，默认可见）。
 - 点击展开完整原文；展开内容来自 `data.quote`，与注入模型的内容同源。
 - 展示组件与输入框内的引用块共用同一套视觉（输入框是可编辑变体，气泡是只读变体）；UI 样式可自由演进，不受渲染器版本约束。
 - 复制消息：用 items 重新拼人类可读文本（路径、行号、完整原文、批注），不含 `<quote>` 标签、截断说明和 `render_v` 相关文本。
@@ -253,8 +253,9 @@ skill data（迁移时）：`{name, mode, content}`，`content` 同样是快照�
 ### 8.4 批注浮层
 
 - 锚点复用选区位置，弹出 2 行左右的小 textarea，占位「可选：给这段写点批注」。
-- 输入即写入引用节点数据，无确定/取消。
-- 关闭：点击浮层外、Esc、引用块被删除、切换 tab、编辑器选区变化。
+- 浮层内是本地草稿；点「确定」或 `Ctrl/Cmd+Enter` 才写回引用节点，取消、Esc、点击浮层外都丢弃。
+- 不逐字写回：逐字 `editor.update` 会重渲染引用节点并抢走输入焦点。
+- 关闭：确认/取消、Esc、点击浮层外、引用块被删除、切换 tab。
 - 浮层内部 `onPointerDown` 同样 `preventDefault()`，避免编辑器抢焦点。
 
 ### 8.5 入口可见性
@@ -269,7 +270,8 @@ skill data（迁移时）：`{name, mode, content}`，`content` 同样是快照�
 
 ### 9.2 装配
 
-- `LexicalComposer` + `RichTextPlugin` + `ContentEditable` + `HistoryPlugin` + `OnChangePlugin` + `Placeholder`。
+- `LexicalExtensionComposer` + `defineExtension`（依赖 `RichTextExtension`、`HistoryExtension`，并注册 `ChatQuoteNode`）；`contentEditable={null}` 后由组件自己渲染 `ContentEditable` 和占位浮层。
+- 引用插入、批注更新、设置文本走自定义命令（`INSERT_QUOTE_COMMAND` 等），命令式句柄只负责 dispatch。
 - 拦截格式化命令，保持纯文本语义。
 - 粘贴：只取 `text/plain`；剪贴板带图片时走现有 `importImages`。
 - 回车：`KEY_ENTER_COMMAND` 中非 Shift 时阻止默认并发送；`event.isComposing` 或 `editor.isComposing()` 为真时放行，避免拼音上屏误发送。
@@ -285,8 +287,10 @@ skill data（迁移时）：`{name, mode, content}`，`content` 同样是快照�
 
 ### 9.4 QuoteChip
 
-- 折叠一行：引号图标 + 原文截断 + 有批注时的角标。
-- 悬浮/点击：展开查看完整原文、路径行号、批注；可编辑批注、删除引用。
+- 折叠一行：引号图标 + 章节名称 + 行号 + 原文截断 + 有批注时的角标。
+- 章节名称复用 `describeFile` 从章节列表缓存解析（章节显示「第 N 章 标题」，卷纲、故事状态、技能各有名称）；缓存缺失时回退文件路径，路径保留在 `title` 属性里。
+- 输入框内不弹 hover 详情，避免遮挡正在编辑的内容；消息气泡里 hover 显示完整原文与批注。
+- 点击就地展开/收起；展开后可编辑批注、删除引用。
 - × 删除节点，批注随节点消失。
 
 ### 9.5 投递
@@ -369,9 +373,13 @@ npm run i18n:check
    `internal/usercontext`（schema、解析、v1 渲染器、golden 测试）、`app.ChatInput.Context`、`SaveTurn` 写入与校验、`session.ToLLMRequestMessage` 接入、空内容放宽、标题兜底。
 3. `feat(chat): replace textarea composer with rich input supporting quote items`
    Lexical 装配、`QuoteNode`、`QuoteChip`、桥接 store、斜杠菜单适配、草稿迁移、发送时导出 items、前端测试重写；此提交后无引用入口时行为与改造前等价。
-4. `feat(content): add selection quote entry and inline quote display`
-   选区工具栏、批注浮层、右键项、`ContentEditor`/`ContentPanel` 接线、`MessageBubble` 折叠块、`types.ts` 解析、i18n。
-5. 收尾（如需要）：手测发现的边界修正。
+4. `refactor(chat): migrate composer to lexical extension api and commands`
+   弃用 API 清理：`LexicalExtensionComposer` + `RichTextExtension`/`HistoryExtension`、去掉手写 `version`、引用操作收敛为自定义命令。
+5. `feat(content): add selection quote entry and inline quote display`
+   选区工具栏、批注确认/取消、右键项、`ContentEditor`/`ContentPanel` 接线、`MessageBubble` 折叠块、章节名称解析、`types.ts` 解析、i18n。
+6. `docs(feat): sync quote-to-chat design with implementation`
+   交互、批注确认语义、章节名称、hover 范围、提交路线与本实现对齐。
+7. 收尾（如需要）：手测发现的边界修正。
 
 引用 issue 用正文末尾的 `Refs #101`，不使用自动关闭关键字。
 
@@ -385,6 +393,7 @@ npm run i18n:check
 | 测试改写成本 | 序列化/解析/渲染用 headless 与 golden 兜底，DOM 行为靠手测 |
 | 包体积增加 | 桌面应用可接受，Lexical 可 tree-shake |
 | 注入截断导致 `search_replace` 只能匹配前缀 | AI 可用 `read` 读完整文件；审批 diff 展示真实改动；截断说明明确告知字数 |
+| 章节名称依赖章节列表缓存 | 缓存缺失时回退文件路径；章节列表加载后下一次渲染更新为章节名称 |
 
 回退路径（保留结构化与渲染器，只换输入框渲染层）：
 

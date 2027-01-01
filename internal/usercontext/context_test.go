@@ -7,12 +7,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/sigpanic/goink/internal/usercontext/quote"
+	"github.com/sigpanic/goink/internal/usercontext/skill"
 	"github.com/stretchr/testify/require"
 )
 
 func TestParseEmpty(t *testing.T) {
 	for _, raw := range []string{"", "   ", `{"items":[]}`} {
-		ctx, err := Parse(raw)
+		ctx, err := Parse(raw, "")
 		require.NoError(t, err)
 		require.Nil(t, ctx)
 	}
@@ -25,6 +26,8 @@ func TestParseCanonicalizes(t *testing.T) {
 		"items": [{
 			"type": "quote",
 			"v": 77,
+			"offset": 2,
+			"placeholder": "[引用#1]",
 			"data": {
 				"path": " chapters/012.md ",
 				"line_start": 45,
@@ -34,7 +37,7 @@ func TestParseCanonicalizes(t *testing.T) {
 			}
 		}]
 	}`
-	ctx, err := Parse(raw)
+	ctx, err := Parse(raw, "把 [引用#1] 改得紧凑些")
 	require.NoError(t, err)
 	require.NotNil(t, ctx)
 	require.Equal(t, SchemaVersion, ctx.V)
@@ -42,13 +45,51 @@ func TestParseCanonicalizes(t *testing.T) {
 	require.Len(t, ctx.Items, 1)
 	require.Equal(t, quote.Type, ctx.Items[0].Type)
 	require.Equal(t, quote.RenderVersion, ctx.Items[0].V)
+	require.Equal(t, 2, ctx.Items[0].Offset)
+	require.Equal(t, "[引用#1]", ctx.Items[0].Placeholder)
 
 	var data quote.Data
 	require.NoError(t, json.Unmarshal(ctx.Items[0].Data, &data))
 	require.Equal(t, "q_1", data.ID)
+	require.Equal(t, 1, data.Index)
 	require.Equal(t, "chapters/012.md", data.Path)
 	require.Equal(t, "他慢慢地走过去……", data.Quote)
 	require.Equal(t, "这句太拖沓", data.Note)
+}
+
+func TestParseAcceptsSkillItem(t *testing.T) {
+	raw := `{"items":[{
+		"type": "skill",
+		"offset": 0,
+		"placeholder": "[skill style]",
+		"data": {"name": " style ", "mode": "manual", "content": "技能正文"}
+	}]}`
+	ctx, err := Parse(raw, "[skill style] 帮我改得紧凑些")
+	require.NoError(t, err)
+	require.Len(t, ctx.Items, 1)
+	require.Equal(t, skill.Type, ctx.Items[0].Type)
+	require.Equal(t, "[skill style]", ctx.Items[0].Placeholder)
+
+	var data skill.Data
+	require.NoError(t, json.Unmarshal(ctx.Items[0].Data, &data))
+	require.Equal(t, "style", data.Name)
+	require.Equal(t, "manual", data.Mode)
+	require.Equal(t, "技能正文", data.Content)
+}
+
+func TestParseDropsAlwaysSkillContent(t *testing.T) {
+	raw := `{"items":[{
+		"type": "skill",
+		"data": {"name": "style", "mode": "always", "content": "不该保存的正文"}
+	}]}`
+	ctx, err := Parse(raw, "")
+	require.NoError(t, err)
+	require.Len(t, ctx.Items, 1)
+
+	var data skill.Data
+	require.NoError(t, json.Unmarshal(ctx.Items[0].Data, &data))
+	require.Equal(t, "always", data.Mode)
+	require.Empty(t, data.Content)
 }
 
 func TestParseRejectsInvalidInput(t *testing.T) {
@@ -60,22 +101,26 @@ func TestParseRejectsInvalidInput(t *testing.T) {
 		return `{"items":[` + strings.Join(items, ",") + `]}`
 	}
 	tests := []struct {
-		name string
-		raw  string
+		name    string
+		raw     string
+		content string
 	}{
-		{"broken-json", `{`},
-		{"unknown-type", `{"items":[{"type":"skill","data":{}}]}`},
-		{"empty-quote", payload(item(`{"path":"chapters/001.md","line_start":1,"line_end":1,"quote":"  "}`))},
-		{"bad-path", payload(item(`{"path":"","line_start":1,"line_end":1,"quote":"正文"}`))},
+		{"broken-json", `{`, ""},
+		{"unknown-type", `{"items":[{"type":"foo","data":{}}]}`, ""},
+		{"empty-quote", payload(item(`{"path":"chapters/001.md","line_start":1,"line_end":1,"quote":"  "}`)), ""},
+		{"bad-path", payload(item(`{"path":"","line_start":1,"line_end":1,"quote":"正文"}`)), ""},
 		{"total-too-long", payload(
 			item(`{"path":"chapters/001.md","line_start":1,"line_end":1,"quote":"`+totalQuote+`"}`),
 			item(`{"path":"chapters/002.md","line_start":1,"line_end":1,"quote":"`+totalQuote+`"}`),
 			item(`{"path":"chapters/003.md","line_start":1,"line_end":1,"quote":"`+totalQuote+`"}`),
-		)},
+		), ""},
+		{"negative-offset", payload(`{"type":"quote","offset":-1,"data":{"path":"chapters/001.md","line_start":1,"line_end":1,"quote":"正文"}}`), ""},
+		{"offset-out-of-range", payload(`{"type":"quote","offset":9,"data":{"path":"chapters/001.md","line_start":1,"line_end":1,"quote":"正文"}}`), "短文"},
+		{"placeholder-mismatch", payload(`{"type":"quote","offset":0,"placeholder":"[引用#1]","data":{"path":"chapters/001.md","line_start":1,"line_end":1,"quote":"正文"}}`), "正文里没有占位"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx, err := Parse(tt.raw)
+			ctx, err := Parse(tt.raw, tt.content)
 			require.Error(t, err)
 			require.Nil(t, ctx)
 		})

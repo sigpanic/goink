@@ -24,7 +24,7 @@ func TestRenderV1Golden(t *testing.T) {
 		{
 			name: "带批注",
 			data: Data{
-				ID: "q_1", Path: "chapters/012.md", LineStart: 45, LineEnd: 47,
+				ID: "q_1", Index: 1, Path: "chapters/012.md", LineStart: 45, LineEnd: 47,
 				Quote: "他慢慢地走过去，心里想了很多很多事……\n走廊尽头的灯闪了一下。",
 				Note:  "这句太拖沓",
 			},

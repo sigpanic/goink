@@ -9,9 +9,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sigpanic/goink/internal/usercontext/base"
 	"github.com/sigpanic/goink/internal/usercontext/quote"
+	"github.com/sigpanic/goink/internal/usercontext/skill"
 )
 
 const (
@@ -29,6 +31,14 @@ type Item = base.Item
 // codecs 是类型注册表。新增类型时在此登记对应子包的 Codec 实现。
 var codecs = map[string]base.Codec{
 	quote.Type: quote.Codec{},
+	skill.Type: skill.Codec{},
+}
+
+// clientTypes 是允许客户端传入的类型白名单。技能正文由前端快照后传入，
+// 但注入文本始终由服务端模板生成，避免前端伪造 <system-reminder> 结构。
+var clientTypes = map[string]bool{
+	quote.Type: true,
+	skill.Type: true,
 }
 
 // Context 是写入 messages.extra_metadata.user_context 的规范化结构。
@@ -44,13 +54,16 @@ type inputContext struct {
 }
 
 type inputItem struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
+	Type        string          `json:"type"`
+	Offset      int             `json:"offset"`
+	Placeholder string          `json:"placeholder"`
+	Data        json.RawMessage `json:"data"`
 }
 
 // Parse 校验前端传入的上下文，按类型交给注册的 Codec 并返回规范化结构。
+// content 是用户消息正文，用于校验各项 offset / placeholder 与正文一致；
 // 空输入表示该消息不带上下文。
-func Parse(raw string) (*Context, error) {
+func Parse(raw, content string) (*Context, error) {
 	if strings.TrimSpace(raw) == "" {
 		return nil, nil
 	}
@@ -58,17 +71,26 @@ func Parse(raw string) (*Context, error) {
 	if err := json.Unmarshal([]byte(raw), &input); err != nil {
 		return nil, fmt.Errorf("解析上下文失败: %w", err)
 	}
+	runes := []rune(content)
 	ctx := &Context{V: SchemaVersion, RenderV: RenderVersion}
 	total := 0
 	for i, item := range input.Items {
+		if !clientTypes[item.Type] {
+			return nil, fmt.Errorf("不支持的上下文类型: %q", item.Type)
+		}
 		codec, ok := codecs[item.Type]
 		if !ok {
 			return nil, fmt.Errorf("不支持的上下文类型: %q", item.Type)
+		}
+		if err := checkPlacement(i, item.Offset, item.Placeholder, runes); err != nil {
+			return nil, err
 		}
 		parsed, size, err := codec.Parse(i, item.Data)
 		if err != nil {
 			return nil, err
 		}
+		parsed.Offset = item.Offset
+		parsed.Placeholder = item.Placeholder
 		total += size
 		if total > MaxTotalRunes {
 			return nil, fmt.Errorf("上下文内容过长：合计 %d 字，上限 %d 字", total, MaxTotalRunes)
@@ -79,6 +101,25 @@ func Parse(raw string) (*Context, error) {
 		return nil, nil
 	}
 	return ctx, nil
+}
+
+// checkPlacement 校验占位位置落在正文内，且正文该区间确实是占位文本。
+// 旧数据没有位置信息（offset=0、placeholder 为空）时不做约束。
+func checkPlacement(index, offset int, placeholder string, runes []rune) error {
+	if offset < 0 {
+		return fmt.Errorf("第 %d 条上下文的位置无效", index+1)
+	}
+	if placeholder == "" {
+		if offset > len(runes) {
+			return fmt.Errorf("第 %d 条上下文的位置超出正文范围", index+1)
+		}
+		return nil
+	}
+	end := offset + utf8.RuneCountInString(placeholder)
+	if end > len(runes) || string(runes[offset:end]) != placeholder {
+		return fmt.Errorf("第 %d 条上下文的位置与正文不一致", index+1)
+	}
+	return nil
 }
 
 // Decode 从已存 metadata 还原结构，不做客户端校验：旧版本写入的数据必须继续可用，

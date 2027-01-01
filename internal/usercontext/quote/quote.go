@@ -25,8 +25,11 @@ const (
 )
 
 // Data 是一条引用项的数据结构。
+// Index 是引用在本条消息内的编号，与正文占位 [引用#N] 中的 N 一致；
+// 编号在插入时分配，删除中间引用不重排，因此不能按数组顺序推算。
 type Data struct {
 	ID        string `json:"id"`
+	Index     int    `json:"index,omitempty"`
 	Path      string `json:"path"`
 	LineStart int    `json:"line_start"`
 	LineEnd   int    `json:"line_end"`
@@ -89,6 +92,10 @@ func parseData(index int, raw json.RawMessage) (Data, int, error) {
 	}
 	if data.ID == "" {
 		data.ID = fmt.Sprintf("q_%d", index+1)
+	}
+	if data.Index <= 0 {
+		// 旧客户端不带编号时按数组顺序兜底；新客户端总会显式传入。
+		data.Index = index + 1
 	}
 	return data, quoteRunes + utf8.RuneCountInString(data.Note), nil
 }

@@ -28,11 +28,18 @@ func renderV1Limit(raw json.RawMessage, limit int) (string, error) {
 	}
 
 	var b strings.Builder
-	b.WriteString("用户引用了以下原文（")
-	b.WriteString(base.EscapeTagText(data.Path))
-	b.WriteString("，")
-	b.WriteString(base.FormatLineRange(data.LineStart, data.LineEnd))
-	b.WriteString("）：\n<quote>\n")
+	if data.Index > 0 {
+		// 新数据带编号，与正文占位 [引用#N] 呼应；旧数据没有编号时保留原格式。
+		fmt.Fprintf(&b, "【引用#%d】（%s %s）\n", data.Index,
+			base.EscapeTagText(data.Path), base.FormatLineRange(data.LineStart, data.LineEnd))
+	} else {
+		b.WriteString("用户引用了以下原文（")
+		b.WriteString(base.EscapeTagText(data.Path))
+		b.WriteString("，")
+		b.WriteString(base.FormatLineRange(data.LineStart, data.LineEnd))
+		b.WriteString("）：\n")
+	}
+	b.WriteString("<quote>\n")
 	b.WriteString(base.EscapeTagText(body))
 	b.WriteString("\n</quote>")
 	if truncated {
