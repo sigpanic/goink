@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import { Download, FileText, Plus } from "lucide-react";
 import type { chapter, volume } from "@/lib/wailsjs/go/models";
 import { toastError } from "@/utils/toast";
@@ -174,38 +175,38 @@ export default function ChapterList({
 
   return (
     <>
-      <div className="flex items-center justify-between border-b px-3 py-2.5">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          {t("sidebar.chaptersCount", { count: chapters.length })}
-        </span>
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={onExportNovel}
-            aria-label={t("sidebar.export")}
-            title={t("sidebar.export")}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Download aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              openCreate(
-                activeChapter
-                  ? (activeChapter.volume_id ?? null)
-                  : (volumes[volumes.length - 1]?.id ?? null),
-              )
-            }
-            disabled={novelId <= 0 || loadError || loading || place.isPending}
-            aria-label={t("chapterManagement.createChapter")}
-            title={t("chapterManagement.createChapter")}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
-          >
-            <Plus aria-hidden="true" className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={t("sidebar.chaptersCount", { count: chapters.length })}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={onExportNovel}
+              aria-label={t("sidebar.export")}
+              title={t("sidebar.export")}
+              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Download aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                openCreate(
+                  activeChapter
+                    ? (activeChapter.volume_id ?? null)
+                    : (volumes[volumes.length - 1]?.id ?? null),
+                )
+              }
+              disabled={novelId <= 0 || loadError || loading || place.isPending}
+              aria-label={t("chapterManagement.createChapter")}
+              title={t("chapterManagement.createChapter")}
+              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+            >
+              <Plus aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </>
+        }
+      />
 
       {editor && (
         <ChapterCreateDialog

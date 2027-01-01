@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, MapPin, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import type { location } from "@/lib/wailsjs/go/models";
 import { useFocusStore } from "@/stores/useFocusStore";
 import { useLocations } from "./useLocations";
@@ -122,11 +123,7 @@ export default function LocationList({ novelId }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-between px-3 py-2.5 border-b">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {t("location.location")} ({locations.length})
-        </span>
-      </div>
+      <PageHeader title={`${t("location.location")} (${locations.length})`} />
 
       <div className="flex-1 overflow-y-auto overscroll-contain">
         {isError ? (

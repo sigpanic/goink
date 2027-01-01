@@ -9,6 +9,7 @@ import {
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import { useInView } from "react-intersection-observer";
 import { useTimeAgo } from "@/hooks/useTimeAgo";
 import type { git } from "@/lib/wailsjs/go/models";
@@ -199,30 +200,32 @@ export default function GitHistoryList({ novelId }: Props) {
 
   return (
     <>
-      <div className="flex items-center gap-2 px-3 py-2.5 border-b">
-        <GitGraph className="w-4 h-4 text-muted-foreground" />
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {t("git.creationHistory")}
-        </span>
-        <button
-          ref={helpIconRef}
-          onClick={() => {
-            if (!showHelp && helpIconRef.current) {
-              const r = helpIconRef.current.getBoundingClientRect();
-              setHelpPos({ top: r.top + r.height / 2, left: r.right });
-            }
-            setShowHelp((v) => !v);
-          }}
-          className="ml-0.5 w-4 h-4 flex items-center justify-center rounded text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors cursor-help"
-        >
-          <HelpCircle className="w-3.5 h-3.5" />
-        </button>
-        {!isLoading && (
-          <span className="text-[10px] text-muted-foreground/50 ml-auto">
-            {commits.length}
-          </span>
-        )}
-      </div>
+      <PageHeader
+        icon={<GitGraph className="w-4 h-4" />}
+        title={t("git.creationHistory")}
+        actions={
+          <>
+            <button
+              ref={helpIconRef}
+              onClick={() => {
+                if (!showHelp && helpIconRef.current) {
+                  const r = helpIconRef.current.getBoundingClientRect();
+                  setHelpPos({ top: r.top + r.height / 2, left: r.right });
+                }
+                setShowHelp((v) => !v);
+              }}
+              className="w-4 h-4 flex items-center justify-center rounded text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors cursor-help"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+            </button>
+            {!isLoading && (
+              <span className="text-[10px] text-muted-foreground/50 tabular-nums pl-0.5">
+                {commits.length}
+              </span>
+            )}
+          </>
+        }
+      />
 
       {showHelp &&
         createPortal(

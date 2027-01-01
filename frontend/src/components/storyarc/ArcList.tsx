@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { GitBranch, Circle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import { useFocusStore } from "@/stores/useFocusStore";
 import SearchInput from "@/components/shared/SearchInput";
 import { useStoryArcs } from "./useStoryArcs";
@@ -65,11 +66,7 @@ export default function SidebarArcList({ novelId }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-between px-3 py-2.5 border-b">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {t("storyarc.narrativeArcs")} ({arcs.length})
-        </span>
-      </div>
+      <PageHeader title={`${t("storyarc.narrativeArcs")} (${arcs.length})`} />
       <div className="px-2 py-1.5 border-b">
         <SearchInput
           value={search}

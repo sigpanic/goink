@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import { Button } from "@/components/ui/button";
 import BookCover from "@/components/sidebar/BookCover";
 import type { novel } from "@/lib/wailsjs/go/models";
@@ -32,17 +33,17 @@ export default function NovelList({
   const { t } = useTranslation();
   return (
     <>
-      <div className="flex items-center justify-between px-3 py-2.5 border-b">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {t("sidebar.novelsCount", { count: novels.length })}
-        </span>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="w-6 h-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-      </div>
+      <PageHeader
+        title={t("sidebar.novelsCount", { count: novels.length })}
+        actions={
+          <button
+            onClick={() => setShowCreate(true)}
+            className="w-6 h-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        }
+      />
 
       {showCreate && (
         <div className="p-3 border-b space-y-2">

@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, Pencil, Trash2, Heart, Store, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import { toastError } from "@/utils/toast";
 import { toErrorMessage } from "@/utils/error";
 import type { skill } from "@/lib/wailsjs/go/models";
@@ -140,42 +141,42 @@ export default function SkillList({
 
   return (
     <>
-      <div className="flex items-center justify-between px-3 py-2.5 border-b gap-1">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {t("skill.skills")} ({skills.length})
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setCopyOpen(true)}
-            disabled={!novelId}
-            className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-            title={t("skill.copy.title")}
-          >
-            <Copy className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => setMarketplaceOpen(true)}
-            className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors"
-            title={t("skill.marketplace.title")}
-          >
-            <Store className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => setShowContribute(true)}
-            className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-rose-500 transition-colors"
-            title={t("skill.contribute")}
-          >
-            <Heart className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => setCreateOpen(true)}
-            className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors"
-            title={t("skill.newSkill")}
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={`${t("skill.skills")} (${skills.length})`}
+        actions={
+          <>
+            <button
+              onClick={() => setCopyOpen(true)}
+              disabled={!novelId}
+              className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+              title={t("skill.copy.title")}
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setMarketplaceOpen(true)}
+              className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors"
+              title={t("skill.marketplace.title")}
+            >
+              <Store className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setShowContribute(true)}
+              className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-rose-500 transition-colors"
+              title={t("skill.contribute")}
+            >
+              <Heart className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setCreateOpen(true)}
+              className="p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors"
+              title={t("skill.newSkill")}
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </>
+        }
+      />
       <div className="px-2 py-1.5">
         <div className="relative">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />

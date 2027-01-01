@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Target, Lightbulb } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import { useFocusStore } from "@/stores/useFocusStore";
 import SearchInput from "@/components/shared/SearchInput";
 import { useTimelineEntries } from "./useTimelineEntries";
@@ -55,11 +56,9 @@ export default function SidebarTimelineList({ novelId }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-between px-3 py-2.5 border-b">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {t("timeline.foreshadowingOrInstruction")} ({entries.length})
-        </span>
-      </div>
+      <PageHeader
+        title={`${t("timeline.foreshadowingOrInstruction")} (${entries.length})`}
+      />
       <div className="px-2 py-1.5 border-b">
         <SearchInput
           value={search}
