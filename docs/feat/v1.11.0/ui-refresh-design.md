@@ -15,6 +15,8 @@
 - **顶栏从「文件名」升级为「上下文栏」**，随时回答「我在哪一卷哪一章」。
 - **正文引入纸张概念**：限宽、居中、双层阴影、页眉与章名，行宽从 90 字收到 30 字量级。
 - **内嵌衬线与无衬线中文字体**，消除跨平台回退导致的观感漂移。
+- **颜色统一用 oklch 表达**，包括新增的 `paper`。hex 作为最终产物由转换得到，不作为编写格式。
+- **编辑器主题走官方 API**：Monaco 的 `defineTheme` 颜色在运行时从 CSS 变量转换后传入，不手抄色表，也不覆盖内部 CSS 变量。
 - **新用户默认 `paper`**，老用户已存偏好不变。
 - **分五期落地**，第一期是配色体系 + 两套配色，完成后全站观感与主题能力同时到位。
 
@@ -174,6 +176,10 @@
 ## 6. 配色定义：paper（暖纸墨青）
 
 显示名「暖纸」，代码 id `paper`。暖纸浅色为默认配色，墨夜深色为其深色变体。
+
+> **实现偏差与待办**：第一期落地时，paper 的色值直接用了 hex，而 classic 沿用项目的 oklch，导致 token 体系格式分裂。这是编写时的随手选择，不是设计决策。后续需要把 paper 改写为等价的 oklch 表达，使两套配色使用同一种颜色语法，也让深浅主题之间的明度关系在代码里可读。
+>
+> 下表给出的是最终观感对应的 sRGB 值，供校验用；编写时应使用 oklch。
 
 ### 6.1 表面四层
 
@@ -373,6 +379,33 @@
 
 统一 `raised` 底 + 3 级阴影 + `pop` 圆角，可选 `backdrop-filter: blur`。保留 shadcn 弹窗结构，只替换 token。
 
+### 10.5 编辑器主题（Monaco）
+
+Monaco 有独立的主题定义，不读 CSS 变量。内置的 `light` 背景是 `#ffffff`、`vs-dark` 是 `#1e1e1e`，而 `ContentPanel` 容器已经用 `bg-background`（`canvas` 层）。在 classic 下两者都接近纯白，看不出问题；换成 paper 后画布是暖米色、编辑器是纯白，会出现一块明显的白色区域。
+
+**已评估并否决的做法**
+
+| 做法 | 否决原因 |
+|---|---|
+| 覆盖 `--vscode-*` CSS 变量 | 这套变量在 monaco-editor 里是内部实现细节，不是使用方定制主题的入口；只能覆盖部分颜色（查找框、hover、minimap、diff 增删色仍走内置主题），且依赖 `--vscode-${id.replace(/\./g,'-')}` 这条未承诺兼容的命名规则 |
+| canvas 像素采样转换 | 实测精度不足：`rgba(58,48,32,0.05)` 被采成 `rgba(59,39,39,0.051)`（G/B 偏 7–9），低 alpha 下 premultiply 损失明显；超 sRGB 色域的 oklch 在 canvas 里被简单裁剪，与 CSS 的 gamut mapping 不一致 |
+| 在组件里硬编码一份 hex 色表 | 与 `index.css` 形成两份真相，改了 token 不会同步，且不会有任何报错，只会默默出现色差 |
+
+**采用方案**
+
+`monaco.editor.defineTheme` 是唯一官方入口。它的 `colors` 只接受 hex/rgb，所以颜色在**运行时**从 CSS 变量读取并转换后传入：
+
+1. `getComputedStyle` 读出 `--surface`、`--foreground`、`--subtle-foreground`、`--muted-foreground`、`--hover`、`--primary`、`--primary-soft`、`--primary-soft-2`、`--border-subtle`、`--border-strong`
+2. 用成熟颜色库把 oklch / oklab / hex / rgb 统一转换成 rgba
+3. 传给 `defineTheme`，主题名为 `goink-{palette}-{theme}`
+4. 配色或明暗变化时重新注册并 `setTheme`，否则新颜色不生效
+
+颜色库选型：`culori`（约 20 KB，可 tree-shake，`converter('rgb')` 够用）或 `colorjs.io`（约 40 KB，内置 `toGamut`，色域映射更接近 CSS 行为）。优先 `culori`；只有在实测发现超色域色偏差可见时才升级到 `colorjs.io`。
+
+**为什么不用 canvas 或手写公式**：手写 oklch→sRGB 需要自己实现 gamut mapping 才能和浏览器渲染对齐，否则 `--primary` 这类高彩度色会偏；成熟库已经把这块处理好了。
+
+**范围归属**：本项与第 3 期「写作区纸张化」改同一批文件（`ContentEditor`、`ContentPanel`），并入第 3 期一起做。第 1、2 期不处理，期间的编辑器色差属于已知中间态。
+
 ## 11. 落地路线
 
 分五期，每期可独立 review 与回滚。
@@ -380,10 +413,12 @@
 | 期 | 范围 | 主要文件 | 验证重点 |
 |---|---|---|---|
 | 1 | ~~配色体系：两维模型、结构/调色分层、classic 与 paper 四套 token 块、`paper` 设为新用户默认、字体内嵌~~ **已实现** | `index.css`、`useThemeStore.ts`、`AppearanceTab.tsx`、`package.json` | 4 种组合逐页巡检、对比度抽查、切换是否即时生效 |
-| 2 | 外壳：顶栏面包屑、导航栏分组、`PageHeader` 抽取、标签栏、状态栏 | `WorkspaceView.tsx`、`ActivityBar.tsx`、`TabBar.tsx`、`StatusBar.tsx`、各侧栏列表 | 面板折叠、侧栏切换、tab 增删、窗口拖拽区 |
-| 3 | 写作区纸张化 | `ContentPanel.tsx`、`ContentEditor.tsx`、`ContentPanel.css` | 长文滚动、diff 视图、大纲视图、搜索高亮定位 |
+| 2 | 外壳。**已完成**：顶栏面包屑、导航栏分组、标签栏、状态栏。**待做**：`PageHeader` 抽取 | `WorkspaceView.tsx`、`ActivityBar.tsx`、`TabBar.tsx`、`StatusBar.tsx`、各侧栏列表 | 面板折叠、侧栏切换、tab 增删、窗口拖拽区 |
+| 3 | 写作区纸张化 + 编辑器主题对齐 + `paper` 改写为 oklch | `ContentPanel.tsx`、`ContentEditor.tsx`、`ContentPanel.css`、`index.css`、新增颜色转换工具 | 长文滚动、diff 视图、大纲视图、搜索高亮定位、切换配色后编辑器即时跟随 |
 | 4 | 聊天区降噪 | `ChatPanel.tsx`、`MessageBubble.tsx`、`ChatInput.tsx`、`ToolCallCard.css` 等 | 审批流程、多段输出、子 agent、压缩块、图片消息 |
 | 5 | 空态统一 + 品牌落地：`EmptyState`、Logo 双色、启动图与关于页 | 各列表组件、`Logo.tsx`、`StartupOverlay.tsx` | 空数据、首次启动、关于页 |
+
+第 3 期内部建议再拆成三个 commit：`paper` 改写 oklch → 颜色转换工具与 Monaco 主题 → 纸张容器。前两个互不依赖布局，可以先合。
 
 每期完成后先停下来 review，不自动进入下一期。
 
@@ -399,7 +434,8 @@
 | 调色 token 缺项 | 任一 token 未在某套配色里定义，会继承到别的配色的值，出现混色 | 按 4.6 清单逐项核对，可用脚本对比四套块的键集合 |
 | 全局 `* { border-color: var(--border) }` | 这条通配规则改 border 会全站波及 | 改造时显式写出语义类，不依赖通配 |
 | 深色下半透明叠加 | rgba / color-mix 多层叠加容易对比度不足 | 深色值单独调校，不用浅色值加透明度推导 |
-| 编辑器主题 | Monaco 有自己的主题定义，与 token 脱节 | 单独维护一套浅 / 深映射表，按配色取 primary |
+| 编辑器主题 | Monaco 的 `defineTheme` 只接受 hex/rgb，且编辑器不走 CSS 变量 | 见 10.5：运行时读变量 + 成熟库转换 + 官方 API，并入第 3 期 |
+| 颜色语法分裂 | `paper` 是 hex、`classic` 是 oklch，读变量给第三方库时格式不统一 | 第 3 期把 `paper` 改写为 oklch；在完成前，任何需要具体色值的地方都要按格式判断并 fallback |
 | `prefers-color-scheme` 可靠性 | Wails 在 Linux 用 WebKitGTK，可能恒返回 light | 若做「跟随系统」，实现前先在目标平台实测 |
 | 字体体积 | 全量两套约 10 MB | 已确认体积不作为约束；后续可用 unicode-range 分片 |
 
@@ -428,3 +464,5 @@
 4. **侧栏 `PageHeader` 是否支持第二个操作按钮**（章节列表需要「导出」和「新建」两个）。
 5. **年度报告、启动页**这类特殊页面跟随配色 token，还是保留独立视觉。
 6. **shadcn `Button` 的 cva 变体是否收敛**（现有六种，高频的只有三种）。
+7. **颜色库选型**。先用 `culori`，若实测发现超色域色（如 classic 的 `--primary`）经它转换后与 CSS 实际渲染差异可见，再换 `colorjs.io`。判定标准是并排比对编辑器选区色与 CSS 渲染的同一色值。
+8. **paper 改写 oklch 的对照校验**。转换后需要逐值比对渲染结果是否与当前 hex 观感一致，允许 ±1 阶的舍入差异，超出则说明转换写错。
