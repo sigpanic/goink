@@ -47,22 +47,20 @@ vi.mock("@monaco-editor/react", () => ({
   DiffEditor: () => null,
 }));
 
-// 主题换算需要 11 个设计 token 都能被解析；色值本身不影响本用例的断言，
-// 所以这里用 hex / rgb 写 fixture（不写 oklch，避免被 theme-check 当成
-// 业务代码里的硬编码颜色）。带 alpha 的三个仍然保留透明度，
-// 以便覆盖「变量自带 alpha 时原样保留」这条路径。
+// 主题换算需要 11 个设计 token 都能被解析。这里用配色文件里的真实 oklch 写法，
+// 让 fixture 与生产输入一致（含带 alpha 的三个，覆盖「变量自带 alpha 时原样保留」）。
 const TOKENS = {
-  "--surface": "#fdfbf6",
-  "--card": "#ffffff",
-  "--foreground": "#241f18",
-  "--muted-foreground": "#5f5748",
-  "--subtle-foreground": "#928a7b",
-  "--primary": "#2c5a5e",
-  "--border-subtle": "rgb(58 48 32 / 0.05)",
-  "--border-strong": "rgb(58 48 32 / 0.17)",
-  "--hover": "rgb(58 48 32 / 0.05)",
-  "--success-foreground": "#4c7a52",
-  "--destructive": "#a04a3a",
+  "--surface": "oklch(0.988 0.007 88.6)",
+  "--card": "oklch(1 0 0)",
+  "--foreground": "oklch(0.243 0.015 76.2)",
+  "--muted-foreground": "oklch(0.46 0.026 83.2)",
+  "--subtle-foreground": "oklch(0.636 0.024 83.2)",
+  "--primary": "oklch(0.437 0.051 202.9)",
+  "--border-subtle": "oklch(0.315 0.03 79 / 0.05)",
+  "--border-strong": "oklch(0.315 0.03 79 / 0.17)",
+  "--hover": "oklch(0.315 0.03 79 / 0.05)",
+  "--success-foreground": "oklch(0.535 0.08 147.5)",
+  "--destructive": "oklch(0.515 0.118 32.1)",
 };
 
 describe("useMonacoTheme timing", () => {
