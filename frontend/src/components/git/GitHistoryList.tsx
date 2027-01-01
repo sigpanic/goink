@@ -202,28 +202,21 @@ export default function GitHistoryList({ novelId }: Props) {
     <>
       <PageHeader
         icon={<GitGraph className="w-4 h-4" />}
-        title={t("git.creationHistory")}
+        title={`${t("git.creationHistory")} (${commits.length})`}
         actions={
-          <>
-            <button
-              ref={helpIconRef}
-              onClick={() => {
-                if (!showHelp && helpIconRef.current) {
-                  const r = helpIconRef.current.getBoundingClientRect();
-                  setHelpPos({ top: r.top + r.height / 2, left: r.right });
-                }
-                setShowHelp((v) => !v);
-              }}
-              className="w-4 h-4 flex items-center justify-center rounded text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors cursor-help"
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-            </button>
-            {!isLoading && (
-              <span className="text-[10px] text-muted-foreground/50 tabular-nums pl-0.5">
-                {commits.length}
-              </span>
-            )}
-          </>
+          <button
+            ref={helpIconRef}
+            onClick={() => {
+              if (!showHelp && helpIconRef.current) {
+                const r = helpIconRef.current.getBoundingClientRect();
+                setHelpPos({ top: r.top + r.height / 2, left: r.right });
+              }
+              setShowHelp((v) => !v);
+            }}
+            className="w-4 h-4 flex items-center justify-center rounded text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors cursor-help"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+          </button>
         }
       />
 
