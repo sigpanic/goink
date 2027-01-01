@@ -1,4 +1,4 @@
-.PHONY: dev build frontend frontend-dev frontend-build clean deps package lint lint-frontend lint-go
+.PHONY: dev build frontend frontend-dev frontend-build clean deps package package-windows-zip lint lint-frontend lint-go
 
 APP_NAME  := goink
 VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
@@ -87,6 +87,10 @@ package-windows: build
 	export VERSION=$(VERSION); \
 	export VERSION_INFO; \
 	iscc $(BUILD_DIR)/package/windows/setup.iss
+
+# Windows 便携 ZIP（解压覆盖原目录即更新，不写注册表，适合放进云盘同步目录使用）
+package-windows-zip: build
+	bash $(BUILD_DIR)/package/windows/build-zip.sh $(VERSION)
 
 # Linux AppImage
 package-linux: build

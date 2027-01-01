@@ -16,6 +16,7 @@ models/
 !/build/runtime/models/vocab.txt
 /build/dist/
 /build/*.AppDir/
+/build/zip/
 /build/windows/*
 !/build/windows/info.json
 goink
