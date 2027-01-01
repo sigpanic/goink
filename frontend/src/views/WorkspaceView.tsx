@@ -37,10 +37,10 @@ import ExtractWorkspaceView from "@/components/extract/ExtractWorkspaceView";
 import UpdateDialog from "@/components/update/UpdateDialog";
 import ErrorBoundary from "@/components/shared/ErrorBoundary";
 import { GetPlatform, ApproveTool } from "@/lib/wailsjs/go/app/App";
-import { Settings, User, HelpCircle, Moon, Sun } from "lucide-react";
+import { Settings, User, HelpCircle, Moon, Sun, Monitor } from "lucide-react";
 import { WindowToggleMaximise } from "@/lib/wailsjs/runtime/runtime";
 import Logo from "@/components/Logo";
-import { useThemeStore, type Theme } from "@/stores/useThemeStore";
+import { useThemeStore, type ThemePreference } from "@/stores/useThemeStore";
 import { useLayoutState } from "@/hooks/useLayoutState";
 import { useWindowState } from "@/hooks/useWindowState";
 import { useImportNovel } from "@/hooks/useImportNovel";
@@ -63,9 +63,11 @@ import { useAIFileCacheInvalidation } from "./workspace/useAIFileCacheInvalidati
 import { useCreativeActivity } from "./workspace/useCreativeActivity";
 import { useEditorTabTitles } from "@/components/content/useEditorTabTitles";
 
-const THEME_ICON: Record<Theme, React.ReactNode> = {
-  light: <Moon className="w-5 h-5" />,
-  dark: <Sun className="w-5 h-5" />,
+// 图标表示当前状态：浅色显示太阳、深色显示月亮、跟随系统显示显示器。
+const THEME_ICON: Record<ThemePreference, React.ReactNode> = {
+  light: <Sun className="w-5 h-5" />,
+  dark: <Moon className="w-5 h-5" />,
+  auto: <Monitor className="w-5 h-5" />,
 };
 
 // 走 ContentPanel 的面板（activePanel 路由层）。ContentPanel 内部通过 tab 机制
@@ -83,9 +85,10 @@ export default function WorkspaceView({
 }: Props) {
   useCreativeActivity();
   const { t } = useTranslation();
-  const THEME_LABEL: Record<Theme, string> = {
-    light: t("workspace.darkMode"),
-    dark: t("workspace.lightMode"),
+  const THEME_LABEL: Record<ThemePreference, string> = {
+    light: t("workspace.themeLight"),
+    dark: t("workspace.themeDark"),
+    auto: t("workspace.themeAuto"),
   };
   const contentRef = useRef<ContentPanelHandle>(null);
   const initialNovelReported = useRef(false);

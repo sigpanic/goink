@@ -88,8 +88,9 @@
     "start": "Get Started"
   },
   "workspace": {
-    "darkMode": "Dark Mode",
-    "lightMode": "Light Mode",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeAuto": "System",
     "storyStatus": "Story Status",
     "skillLabel": "Skill: ",
     "profile": "Profile",
@@ -348,6 +349,20 @@
   "settings": {
     "title": "Settings",
     "general": "General",
+    "appearance": {
+      "tab": "Appearance",
+      "title": "Appearance",
+      "mode": "Light or dark",
+      "modeLight": "Light",
+      "modeDark": "Dark",
+      "modeAuto": "System",
+      "modeHint": "\"System\" follows your desktop's dark mode preference automatically.",
+      "palette": "Color palette",
+      "palette_paper": "Warm paper",
+      "palette_paperDesc": "Warm paper surfaces with ink-teal accents, softer for long writing sessions.",
+      "palette_classic": "Classic",
+      "palette_classicDesc": "Neutral greys with a blue accent, sharper contrast."
+    },
     "storage": {
       "tab": "Storage",
       "title": "Storage",

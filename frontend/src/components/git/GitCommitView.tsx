@@ -1,10 +1,17 @@
 import { DiffEditor } from "@/components/shared/MonacoEditor";
 import { FileCode, FileText } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useThemeStore, type Theme } from "@/stores/useThemeStore";
+import {
+  useThemeStore,
+  resolveTheme,
+  type ResolvedTheme,
+} from "@/stores/useThemeStore";
 import { useGitStore } from "./useGitStore";
 
-const MONACO_THEME: Record<Theme, string> = { light: "light", dark: "vs-dark" };
+const MONACO_THEME: Record<ResolvedTheme, string> = {
+  light: "light",
+  dark: "vs-dark",
+};
 
 const DIFF_OPTIONS = {
   minimap: { enabled: false },
@@ -58,7 +65,7 @@ export default function GitCommitView() {
         <DiffEditor
           height="100%"
           language={getLanguage(file.path)}
-          theme={MONACO_THEME[theme]}
+          theme={MONACO_THEME[resolveTheme(theme)]}
           original={file.original}
           modified={file.modified}
           options={DIFF_OPTIONS}

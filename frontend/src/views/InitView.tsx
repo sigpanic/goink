@@ -1,18 +1,23 @@
 import { useState, useEffect } from "react";
 import { GetPlatform, Initialize } from "@/lib/wailsjs/go/app/App";
-import { useThemeStore, type Theme } from "@/stores/useThemeStore";
+import {
+  useThemeStore,
+  type ResolvedTheme,
+  resolveTheme,
+} from "@/stores/useThemeStore";
 import { Button } from "@/components/ui/button";
 import { Sun, Moon, Languages } from "lucide-react";
 import Logo from "@/components/Logo";
 import { useTranslation } from "react-i18next";
 
-function ThemePreview({ theme }: { theme: Theme }) {
+// 预览缩略图取 paper 配色的色值（默认配色），保证与用户首次进入后的实际观感一致。
+function ThemePreview({ theme }: { theme: ResolvedTheme }) {
   const isLight = theme === "light";
-  const mockupBg = isLight ? "#ffffff" : "#1b1f2b";
-  const sidebarBg = isLight ? "#f3f4f6" : "#111827";
-  const line1 = isLight ? "#e5e7eb" : "#374151";
-  const line2 = isLight ? "#d1d5db" : "#4b5563";
-  const accent = isLight ? "#7c3aed" : "#a78bfa";
+  const mockupBg = isLight ? "#f2eee7" : "#121416";
+  const sidebarBg = isLight ? "#f8f5ef" : "#171a1c";
+  const line1 = isLight ? "#e2dbcf" : "#2c3033";
+  const line2 = isLight ? "#d3cab9" : "#383d40";
+  const accent = isLight ? "#2c5a5e" : "#83b7bb";
 
   return (
     <div
@@ -75,20 +80,27 @@ export default function InitView({ error: startupError }: Props) {
   const { t, i18n } = useTranslation();
   const { theme, setTheme } = useThemeStore();
 
-  const THEME_OPTIONS: { key: Theme; icon: React.ReactNode; label: string }[] =
-    [
-      {
-        key: "light",
-        icon: <Sun className="w-5 h-5" />,
-        label: t("init.lightMode"),
-      },
-      {
-        key: "dark",
-        icon: <Moon className="w-5 h-5" />,
-        label: t("init.darkMode"),
-      },
-    ];
-  const [selectedTheme, setSelectedTheme] = useState<Theme>(theme);
+  // 启动引导只提供明确的浅色 / 深色两选；「跟随系统」属于进阶选项，放在设置里。
+  const THEME_OPTIONS: {
+    key: ResolvedTheme;
+    icon: React.ReactNode;
+    label: string;
+  }[] = [
+    {
+      key: "light",
+      icon: <Sun className="w-5 h-5" />,
+      label: t("init.lightMode"),
+    },
+    {
+      key: "dark",
+      icon: <Moon className="w-5 h-5" />,
+      label: t("init.darkMode"),
+    },
+  ];
+  // store 里可能是 auto，这里取解析后的实际明暗作为初始选中项。
+  const [selectedTheme, setSelectedTheme] = useState<ResolvedTheme>(
+    resolveTheme(theme),
+  );
   const [selectedLang, setSelectedLang] = useState(i18n.language);
   const [dataDir, setDataDir] = useState("");
   const [error, setError] = useState("");
@@ -100,7 +112,7 @@ export default function InitView({ error: startupError }: Props) {
     });
   }, []);
 
-  function handleThemeSelect(t: Theme) {
+  function handleThemeSelect(t: ResolvedTheme) {
     setSelectedTheme(t);
     setTheme(t);
   }

@@ -3,50 +3,77 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource/noto-sans-sc/chinese-simplified-400.css";
+@import "@fontsource/noto-sans-sc/chinese-simplified-500.css";
+@import "@fontsource/noto-sans-sc/chinese-simplified-600.css";
+@import "@fontsource/noto-serif-sc/chinese-simplified-400.css";
+@import "@fontsource/noto-serif-sc/chinese-simplified-600.css";
 
 @custom-variant dark (&:is([data-theme="dark"] *));
 
-/* ── 非主题变量 ──────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────
+   主题模型：两个正交维度
+     data-theme   = light | dark        明暗
+     data-palette = classic | paper     配色
+   变量分两层：
+     结构 token（圆角、动效、字体）与配色无关，定义在 :root
+     调色 token 按「浅色基线 → 深色基线 → paper 覆盖」层叠
+   ───────────────────────────────────────────────────────────── */
 
 :root {
+  /* 结构 token：全局唯一，不随配色变 */
   --radius: 0.625rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "PingFang SC",
-    "Microsoft YaHei",
-    "Noto Sans CJK SC",
-    sans-serif;
+  --radius-ctl: calc(var(--radius) * 0.6); /* 6px  控件 */
+  --radius-card: var(--radius); /* 10px 卡片 */
+  --radius-pop: calc(var(--radius) * 1.4); /* 14px 浮层 */
+
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: var(--font-sans);
   color: var(--foreground);
   background: var(--background);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ── 浅色主题 ────────────────────────────────────────────── */
+/* ── 浅色基线（classic 经典）───────────────────────────────── */
 
-:root,
-[data-theme="light"] {
-  --background: oklch(1 0 0);
+:root {
+  --background: oklch(0.965 0 0);
   --foreground: oklch(0.145 0 0);
+  --surface: oklch(0.99 0 0);
+  --surface-foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.546 0.245 262.881);
   --primary-foreground: oklch(0.985 0 0);
+  --primary-soft: color-mix(in oklab, oklch(0.546 0.245 262.881) 8%, transparent);
+  --primary-soft-2: color-mix(
+    in oklab,
+    oklch(0.546 0.245 262.881) 16%,
+    transparent
+  );
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
+  --subtle-foreground: oklch(0.68 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0);
+  --border-subtle: oklch(0.958 0 0);
+  --border-strong: oklch(0.86 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+  --hover: color-mix(in oklab, oklch(0.145 0 0) 4%, transparent);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -63,7 +90,7 @@
   --storage-user: oklch(0.62 0.11 190);
   --storage-other: oklch(0.8 0.015 260);
   --storage-wal: oklch(0.7 0.09 215);
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: oklch(0.975 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -114,28 +141,36 @@
   --contribution-4: oklch(0.45 0.2 155);
 }
 
-/* ── 深色主题 ────────────────────────────────────────────── */
+/* ── 深色基线（classic 经典）───────────────────────────────── */
 
 [data-theme="dark"] {
   --background: oklch(0.157 0.012 258);
   --foreground: oklch(0.88 0.003 255);
+  --surface: oklch(0.181 0.012 258);
+  --surface-foreground: oklch(0.88 0.003 255);
   --card: oklch(0.192 0.012 258);
   --card-foreground: oklch(0.88 0.003 255);
   --popover: oklch(0.218 0.012 258);
   --popover-foreground: oklch(0.88 0.003 255);
   --primary: oklch(0.65 0.15 255);
   --primary-foreground: oklch(0.15 0.02 255);
+  --primary-soft: color-mix(in oklab, oklch(0.65 0.15 255) 12%, transparent);
+  --primary-soft-2: color-mix(in oklab, oklch(0.65 0.15 255) 24%, transparent);
   --secondary: oklch(0.23 0.012 258);
   --secondary-foreground: oklch(0.94 0.003 255);
   --muted: oklch(0.23 0.012 258);
   --muted-foreground: oklch(0.65 0.008 255);
+  --subtle-foreground: oklch(0.52 0.008 255);
   --accent: oklch(0.23 0.012 258);
   --accent-foreground: oklch(0.94 0.003 255);
   --destructive: oklch(0.55 0.18 22);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.32 0.012 255);
+  --border-subtle: oklch(0.26 0.012 255);
+  --border-strong: oklch(0.42 0.012 255);
   --input: oklch(0.28 0.012 258);
   --ring: oklch(0.65 0.15 255);
+  --hover: color-mix(in oklab, oklch(0.94 0.003 255) 6%, transparent);
   --chart-1: oklch(0.65 0.15 255);
   --chart-2: oklch(0.55 0.15 180);
   --chart-3: oklch(0.6 0.18 80);
@@ -202,6 +237,178 @@
   --contribution-4: oklch(0.65 0.22 155);
 }
 
+/* ── paper 暖纸 · 浅色 ─────────────────────────────────────── */
+
+[data-palette="paper"][data-theme="light"] {
+  --background: #f2eee7;
+  --foreground: #241f18;
+  --surface: #fdfbf6;
+  --surface-foreground: #241f18;
+  --card: #ffffff;
+  --card-foreground: #241f18;
+  --popover: #ffffff;
+  --popover-foreground: #241f18;
+  --primary: #2c5a5e;
+  --primary-foreground: #fdfbf6;
+  --primary-soft: rgba(44, 90, 94, 0.1);
+  --primary-soft-2: rgba(44, 90, 94, 0.17);
+  --secondary: #ece7de;
+  --secondary-foreground: #3a3429;
+  --muted: #ece7de;
+  --muted-foreground: #5f5748;
+  --subtle-foreground: #928a7b;
+  --accent: #eae4da;
+  --accent-foreground: #241f18;
+  --destructive: #a04a3a;
+  --destructive-foreground: #fdfbf6;
+  --border: rgba(58, 48, 32, 0.085);
+  --border-subtle: rgba(58, 48, 32, 0.05);
+  --border-strong: rgba(58, 48, 32, 0.17);
+  --input: rgba(58, 48, 32, 0.13);
+  --ring: #2c5a5e;
+  --hover: rgba(58, 48, 32, 0.05);
+  --chart-1: #2c5a5e;
+  --chart-2: #7a6a4a;
+  --chart-3: #9c6b2f;
+  --chart-4: #4c7a52;
+  --chart-5: #8c4a3c;
+  --sidebar: #f8f5ef;
+  --sidebar-foreground: #241f18;
+  --sidebar-primary: #2c5a5e;
+  --sidebar-primary-foreground: #fdfbf6;
+  --sidebar-accent: rgba(44, 90, 94, 0.1);
+  --sidebar-accent-foreground: #2c5a5e;
+  --sidebar-border: rgba(58, 48, 32, 0.07);
+  --sidebar-ring: #2c5a5e;
+  --tag-blue: #e9eff3;
+  --tag-blue-foreground: #35596b;
+  --tag-green: #eaf1ea;
+  --tag-green-foreground: #4c7a52;
+  --tag-amber: #f5efe0;
+  --tag-amber-foreground: #8a6a2f;
+  --tag-rose: #f7eae6;
+  --tag-rose-foreground: #8c4a3c;
+  --tag-teal: #e5f0ee;
+  --tag-teal-foreground: #2c5a5e;
+  --tag-purple: #efeaf0;
+  --tag-purple-foreground: #6a5570;
+  --tool-blue: rgba(44, 90, 94, 0.07);
+  --tool-blue-border: #2c5a5e;
+  --tool-amber: rgba(156, 107, 47, 0.09);
+  --tool-amber-border: #9c6b2f;
+  --tool-green: rgba(76, 122, 82, 0.09);
+  --tool-green-border: #4c7a52;
+  --tool-red: rgba(160, 74, 58, 0.08);
+  --tool-red-border: #a04a3a;
+  --danger-bg: rgba(160, 74, 58, 0.08);
+  --danger-border: rgba(160, 74, 58, 0.2);
+  --bubble-user: rgba(44, 90, 94, 0.15);
+  --bubble-user-foreground: #241f18;
+  --action-extract: #9c6b2f;
+  --action-extract-foreground: #fdfbf6;
+  --action-save: #4c7a52;
+  --action-save-foreground: #fdfbf6;
+  --success: rgba(76, 122, 82, 0.1);
+  --success-foreground: #4c7a52;
+  --success-border: rgba(76, 122, 82, 0.22);
+  --status-warning: #9c6b2f;
+  --status-ok: #4c7a52;
+  --warning: rgba(156, 107, 47, 0.1);
+  --warning-foreground: #8a6a2f;
+  --warning-border: rgba(156, 107, 47, 0.22);
+  --contribution-0: #ece7de;
+  --contribution-1: #c7d8c8;
+  --contribution-2: #93b596;
+  --contribution-3: #5f8f65;
+  --contribution-4: #3f6b48;
+}
+
+/* ── paper 暖纸 · 深色（墨夜）───────────────────────────────── */
+
+[data-palette="paper"][data-theme="dark"] {
+  --background: #121416;
+  --foreground: #e9e3d7;
+  --surface: #1c1f21;
+  --surface-foreground: #e9e3d7;
+  --card: #23272a;
+  --card-foreground: #e9e3d7;
+  --popover: #262a2d;
+  --popover-foreground: #e9e3d7;
+  --primary: #83b7bb;
+  --primary-foreground: #0d1113;
+  --primary-soft: rgba(131, 183, 187, 0.14);
+  --primary-soft-2: rgba(131, 183, 187, 0.24);
+  --secondary: #232628;
+  --secondary-foreground: #ded8cc;
+  --muted: #232628;
+  --muted-foreground: #a49d8f;
+  --subtle-foreground: #726c61;
+  --accent: #232628;
+  --accent-foreground: #ded8cc;
+  --destructive: #cf6b57;
+  --destructive-foreground: #0d1113;
+  --border: rgba(235, 228, 214, 0.085);
+  --border-subtle: rgba(235, 228, 214, 0.05);
+  --border-strong: rgba(235, 228, 214, 0.16);
+  --input: rgba(235, 228, 214, 0.13);
+  --ring: #83b7bb;
+  --hover: rgba(235, 228, 214, 0.055);
+  --chart-1: #83b7bb;
+  --chart-2: #c0ab86;
+  --chart-3: #d9ad72;
+  --chart-4: #86b98d;
+  --chart-5: #c98a72;
+  --sidebar: #171a1c;
+  --sidebar-foreground: #e9e3d7;
+  --sidebar-primary: #83b7bb;
+  --sidebar-primary-foreground: #0d1113;
+  --sidebar-accent: rgba(131, 183, 187, 0.14);
+  --sidebar-accent-foreground: #83b7bb;
+  --sidebar-border: rgba(235, 228, 214, 0.07);
+  --sidebar-ring: #83b7bb;
+  --tag-blue: rgba(131, 183, 187, 0.14);
+  --tag-blue-foreground: #93c3c7;
+  --tag-green: rgba(134, 185, 141, 0.14);
+  --tag-green-foreground: #93c79a;
+  --tag-amber: rgba(217, 173, 114, 0.14);
+  --tag-amber-foreground: #e2bb84;
+  --tag-rose: rgba(201, 138, 114, 0.14);
+  --tag-rose-foreground: #d79c86;
+  --tag-teal: rgba(131, 183, 187, 0.14);
+  --tag-teal-foreground: #8fc0c4;
+  --tag-purple: rgba(160, 143, 170, 0.14);
+  --tag-purple-foreground: #b3a2bd;
+  --tool-blue: rgba(131, 183, 187, 0.09);
+  --tool-blue-border: #83b7bb;
+  --tool-amber: rgba(217, 173, 114, 0.09);
+  --tool-amber-border: #d9ad72;
+  --tool-green: rgba(134, 185, 141, 0.09);
+  --tool-green-border: #86b98d;
+  --tool-red: rgba(201, 138, 114, 0.08);
+  --tool-red-border: #c98a72;
+  --danger-bg: rgba(201, 138, 114, 0.1);
+  --danger-border: rgba(201, 138, 114, 0.24);
+  --bubble-user: rgba(131, 183, 187, 0.2);
+  --bubble-user-foreground: #e9e3d7;
+  --action-extract: #8a6a3f;
+  --action-extract-foreground: #f2e9d8;
+  --action-save: #4f7a57;
+  --action-save-foreground: #e8f1e8;
+  --success: rgba(134, 185, 141, 0.13);
+  --success-foreground: #86b98d;
+  --success-border: rgba(134, 185, 141, 0.25);
+  --status-warning: #d9ad72;
+  --status-ok: #86b98d;
+  --warning: rgba(217, 173, 114, 0.13);
+  --warning-foreground: #d9ad72;
+  --warning-border: rgba(217, 173, 114, 0.25);
+  --contribution-0: #22262a;
+  --contribution-1: #2e3d32;
+  --contribution-2: #42604a;
+  --contribution-3: #5c8866;
+  --contribution-4: #86b98d;
+}
+
 * {
   border-color: var(--border);
 }
@@ -223,8 +430,11 @@ body {
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans:
-    "Geist Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
-    "WenQuanYi Micro Hei", sans-serif;
+    "Geist Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei",
+    "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif;
+  --font-serif:
+    "Noto Serif SC", "Songti SC", "Noto Serif CJK SC", "SimSun", Georgia,
+    serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -274,20 +484,28 @@ body {
   --color-danger-border: var(--danger-border);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-2: var(--primary-soft-2);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) * 0.6);
@@ -323,17 +541,17 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--border-strong);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
+  background: var(--subtle-foreground);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 /* 防止滚动链式传递的通用工具类 */

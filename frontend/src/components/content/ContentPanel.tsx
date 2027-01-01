@@ -17,7 +17,11 @@ import { useEditorTabs } from "./useEditorTabs";
 import { useEditorTabsStore } from "./useEditorTabsStore";
 import { useNovelStore } from "@/components/novel/useNovelStore";
 import { useEditorStore } from "@/stores/useEditorStore";
-import { useThemeStore, type Theme } from "@/stores/useThemeStore";
+import {
+  useThemeStore,
+  resolveTheme,
+  type ResolvedTheme,
+} from "@/stores/useThemeStore";
 import { aiFileVersion } from "./aiFileChanges";
 import {
   cachedFileDescription,
@@ -46,7 +50,10 @@ import {
 import type { EditorTab } from "./types";
 import "./ContentPanel.css";
 
-const MONACO_THEME: Record<Theme, string> = { light: "light", dark: "vs-dark" };
+const MONACO_THEME: Record<ResolvedTheme, string> = {
+  light: "light",
+  dark: "vs-dark",
+};
 
 export interface ContentPanelHandle {
   openFile: (
@@ -107,6 +114,7 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
     } = useEditorTabs(novelId);
 
     const { theme } = useThemeStore();
+    const resolvedTheme = resolveTheme(theme);
     const [isLoading, setIsLoading] = useState(false);
     const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
     const pendingHighlightRef = useRef<{
@@ -979,7 +987,7 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
               <DiffEditor
                 height="100%"
                 language="markdown"
-                theme={MONACO_THEME[theme]}
+                theme={MONACO_THEME[resolvedTheme]}
                 original={activeTab.original}
                 modified={activeTab.modified}
                 onMount={(editor) => {
@@ -1174,7 +1182,7 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
               value={activeTab.content ?? ""}
               onChange={(v) => handleEditorChange(activeTab.id, v)}
               onMount={handleEditorMount}
-              editorTheme={MONACO_THEME[theme]}
+              editorTheme={MONACO_THEME[resolvedTheme]}
               quoteSource={
                 activeTab.readOnly
                   ? undefined
@@ -1188,7 +1196,7 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
               value={activeTab.outlineContent ?? ""}
               onChange={(v) => handleOutlineEditorChange(activeTab.id, v)}
               onMount={handleEditorMount}
-              editorTheme={MONACO_THEME[theme]}
+              editorTheme={MONACO_THEME[resolvedTheme]}
               quoteSource={
                 activeTab.readOnly
                   ? undefined

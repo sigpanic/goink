@@ -84,8 +84,9 @@
     "start": "开始使用"
   },
   "workspace": {
-    "darkMode": "深色模式",
-    "lightMode": "浅色模式",
+    "themeLight": "浅色",
+    "themeDark": "深色",
+    "themeAuto": "跟随系统",
     "storyStatus": "故事状态",
     "skillLabel": "技能: ",
     "profile": "个人中心",
@@ -338,6 +339,20 @@
   "settings": {
     "title": "设置",
     "general": "基础设置",
+    "appearance": {
+      "tab": "外观",
+      "title": "外观",
+      "mode": "明暗模式",
+      "modeLight": "浅色",
+      "modeDark": "深色",
+      "modeAuto": "跟随系统",
+      "modeHint": "「跟随系统」会随操作系统的深色偏好自动切换。",
+      "palette": "配色方案",
+      "palette_paper": "暖纸",
+      "palette_paperDesc": "暖白纸底配墨青强调，长时间写作更柔和。",
+      "palette_classic": "经典",
+      "palette_classicDesc": "中性灰配蓝色强调，对比更锐利。"
+    },
     "storage": {
       "tab": "存储",
       "title": "存储",

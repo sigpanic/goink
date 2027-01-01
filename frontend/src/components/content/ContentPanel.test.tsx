@@ -140,9 +140,10 @@ vi.mock("@/components/shared/MonacoEditor", () => ({
   ),
 }));
 
-// Mock useThemeStore
+// Mock useThemeStore；组件通过 resolveTheme 把 auto 收敛成 light/dark，测试固定为 light。
 vi.mock("@/stores/useThemeStore", () => ({
   useThemeStore: () => ({ theme: "light" as const }),
+  resolveTheme: () => "light" as const,
 }));
 
 // Mock useEditorTabs

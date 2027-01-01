@@ -18,6 +18,8 @@
   "dependencies": {
     "@antv/g6": "^5.1.1",
     "@fontsource-variable/geist": "^5.2.9",
+    "@fontsource/noto-sans-sc": "^6.0.1",
+    "@fontsource/noto-serif-sc": "^6.0.1",
     "@lexical/history": "^0.54.0",
     "@lexical/react": "^0.54.0",
     "@lexical/rich-text": "^0.54.0",
