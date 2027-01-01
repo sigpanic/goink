@@ -132,10 +132,7 @@ export default function ChatInput({
           });
         } catch (err) {
           toastError(
-            toErrorMessage(
-              err,
-              t("chat.skillReadFailed", { name: cmd.name }),
-            ),
+            toErrorMessage(err, t("chat.skillReadFailed", { name: cmd.name })),
           );
         }
       })();

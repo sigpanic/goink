@@ -79,7 +79,9 @@ describe("ChatRichInput", () => {
 
     await act(async () => ref.current?.updateQuoteNote("q_1", "太拖沓"));
     const noted = ref.current?.getDoc().items[0];
-    expect(noted?.type === "quote" ? noted.data.note : undefined).toBe("太拖沓");
+    expect(noted?.type === "quote" ? noted.data.note : undefined).toBe(
+      "太拖沓",
+    );
   });
 
   it("inserts skill nodes with a placeholder and carries its data", async () => {

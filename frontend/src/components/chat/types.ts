@@ -398,7 +398,8 @@ function isSkillData(value: unknown): value is SkillData {
 function parseUserContext(extraMetadata?: string): UserContextItem[] {
   if (!extraMetadata) return [];
   try {
-    const items: unknown = JSON.parse(extraMetadata || "{}").user_context?.items;
+    const items: unknown = JSON.parse(extraMetadata || "{}").user_context
+      ?.items;
     if (!Array.isArray(items)) return [];
     const result: UserContextItem[] = [];
     for (const item of items) {

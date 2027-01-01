@@ -163,7 +163,8 @@ const SelectionQuoteToolbar = forwardRef<SelectionQuoteHandle, Props>(
 
     return (
       <>
-        {anchor && !comment &&
+        {anchor &&
+          !comment &&
           createPortal(
             <button
               type="button"
@@ -194,7 +195,10 @@ const SelectionQuoteToolbar = forwardRef<SelectionQuoteHandle, Props>(
                     closeComment();
                     return;
                   }
-                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  if (
+                    event.key === "Enter" &&
+                    (event.metaKey || event.ctrlKey)
+                  ) {
                     event.preventDefault();
                     confirmComment();
                   }

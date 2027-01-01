@@ -19,7 +19,10 @@ type BubbleSegment = { text: string } | { item: InlineItem };
 
 // splitByPlaceholders 按码点切分正文，把占位区间换成 chip。
 // 位置越界或互相重叠的项直接跳过，宁可少渲染一个 chip 也不切坏正文。
-function splitByPlaceholders(content: string, items: InlineItem[]): BubbleSegment[] {
+function splitByPlaceholders(
+  content: string,
+  items: InlineItem[],
+): BubbleSegment[] {
   const runes = [...content];
   const segments: BubbleSegment[] = [];
   let cursor = 0;
@@ -32,7 +35,8 @@ function splitByPlaceholders(content: string, items: InlineItem[]): BubbleSegmen
     segments.push({ item });
     cursor = end;
   }
-  if (cursor < runes.length) segments.push({ text: runes.slice(cursor).join("") });
+  if (cursor < runes.length)
+    segments.push({ text: runes.slice(cursor).join("") });
   return segments;
 }
 
@@ -70,7 +74,8 @@ export default memo(function MessageBubble({
   const floating = context.filter(
     (item) => !(typeof item.offset === "number" && !!item.placeholder),
   );
-  const segments = positioned.length > 0 ? splitByPlaceholders(content, positioned) : null;
+  const segments =
+    positioned.length > 0 ? splitByPlaceholders(content, positioned) : null;
 
   const formatQuote = (quote: QuoteData): string => {
     const lines =
@@ -87,7 +92,10 @@ export default memo(function MessageBubble({
   // 复制保留占位原文；引用原文与批注照旧附加，技能正文不复制，避免带出整份文件。
   const copyText = [
     ...context
-      .filter((item): item is Extract<UserContextItem, { type: "quote" }> => item.type === "quote")
+      .filter(
+        (item): item is Extract<UserContextItem, { type: "quote" }> =>
+          item.type === "quote",
+      )
       .map((item) => formatQuote(item.data)),
     content,
   ]

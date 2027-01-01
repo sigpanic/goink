@@ -117,13 +117,15 @@ function $readDoc(): ComposerDoc {
     offset += [...content].length;
   };
 
-  $getRoot().getChildren().forEach((block, blockIndex) => {
-    if (blockIndex > 0) {
-      text += "\n";
-      offset += 1;
-    }
-    visit(block);
-  });
+  $getRoot()
+    .getChildren()
+    .forEach((block, blockIndex) => {
+      if (blockIndex > 0) {
+        text += "\n";
+        offset += 1;
+      }
+      visit(block);
+    });
 
   // 只去掉尾部空行：前导空白属于用户输入，保留它才能让 offset 与正文对齐。
   return { text: text.trimEnd(), items };

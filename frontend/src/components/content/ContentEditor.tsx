@@ -31,8 +31,9 @@ export default function ContentEditor({
   positionKey,
   quoteSource,
 }: Props) {
-  const [editorInstance, setEditorInstance] =
-    useState<EditorInstance | null>(null);
+  const [editorInstance, setEditorInstance] = useState<EditorInstance | null>(
+    null,
+  );
   const toolbarRef = useRef<SelectionQuoteHandle>(null);
   const { menu, closeMenu, attach } = useEditorContextMenu(
     quoteSource
