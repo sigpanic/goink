@@ -1,4 +1,12 @@
 import type { attachment, session } from "@/lib/wailsjs/go/models";
+import type { QuoteData, SkillData } from "./composer/types";
+
+// UserContextItem 是消息回显用的结构化上下文项。
+// offset / placeholder 记录占位在正文中的位置，旧消息没有这两个字段，
+// 展示时回退到「chip 在上、正文在下」。
+export type UserContextItem =
+  | { type: "quote"; offset?: number; placeholder?: string; data: QuoteData }
+  | { type: "skill"; offset?: number; placeholder?: string; data: SkillData };
 
 export interface SendResult {
   success: boolean;
@@ -129,6 +137,7 @@ export interface Turn {
   turnId: number;
   userMessage: string;
   userImages?: attachment.Ref[];
+  userContext?: UserContextItem[];
   userSentAt?: string;
   assistantSentAt?: string;
   segments: TurnSegment[];
@@ -205,11 +214,13 @@ export function rebuildTurns(messages: session.Message[]): Turn[] {
 
     if (msg.role === "user") {
       const images = parseImages(msg.extra_metadata);
+      const context = parseUserContext(msg.extra_metadata);
       current = {
         id: `hist_${msg.turn_id}`,
         turnId: msg.turn_id,
         userMessage: msg.content,
         ...(images.length > 0 ? { userImages: images } : {}),
+        ...(context.length > 0 ? { userContext: context } : {}),
         ...(msg.created_at ? { userSentAt: msg.created_at } : {}),
         segments: [],
         status: "done",
@@ -360,6 +371,60 @@ interface ToolDisplay {
   phase: string;
   result?: Record<string, unknown>;
   error?: string;
+}
+
+function isQuoteData(value: unknown): value is QuoteData {
+  const data = value as QuoteData | null;
+  return (
+    !!data &&
+    typeof data.id === "string" &&
+    typeof data.path === "string" &&
+    typeof data.quote === "string"
+  );
+}
+
+function isSkillData(value: unknown): value is SkillData {
+  const data = value as SkillData | null;
+  return (
+    !!data &&
+    typeof data.name === "string" &&
+    typeof data.mode === "string" &&
+    typeof data.content === "string"
+  );
+}
+
+// parseUserContext 解析 user_context.items；旧消息只有 quote 且没有位置字段，
+// 未知类型与损坏项直接跳过，不让一条脏数据挡住整条消息回显。
+function parseUserContext(extraMetadata?: string): UserContextItem[] {
+  if (!extraMetadata) return [];
+  try {
+    const items: unknown = JSON.parse(extraMetadata || "{}").user_context
+      ?.items;
+    if (!Array.isArray(items)) return [];
+    const result: UserContextItem[] = [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const raw = item as {
+        type?: unknown;
+        offset?: unknown;
+        placeholder?: unknown;
+        data?: unknown;
+      };
+      const offset = typeof raw.offset === "number" ? raw.offset : undefined;
+      const placeholder =
+        typeof raw.placeholder === "string" && raw.placeholder
+          ? raw.placeholder
+          : undefined;
+      if (raw.type === "quote" && isQuoteData(raw.data)) {
+        result.push({ type: "quote", offset, placeholder, data: raw.data });
+      } else if (raw.type === "skill" && isSkillData(raw.data)) {
+        result.push({ type: "skill", offset, placeholder, data: raw.data });
+      }
+    }
+    return result;
+  } catch {
+    return [];
+  }
 }
 
 function parseImages(extraMetadata?: string): attachment.Ref[] {

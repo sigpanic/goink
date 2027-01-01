@@ -21,6 +21,33 @@ var builtin = adapter.ProviderMap{
 		// https://developers.openai.com/api/docs/models/gpt-5.6-cyber
 		Models: []adapter.ModelInfo{
 			{
+				ID:               "gpt-6.3-astra",
+				Name:             "GPT-6.3 Astra",
+				ContextWindow:    1_050_000,
+				MaxOutputTokens:  128_000,
+				SupportsThinking: true,
+				ReasoningLevels:  []string{"medium", "low", "high", "xhigh", "max"},
+				SupportsVision:   true,
+			},
+			{
+				ID:               "gpt-6.2-sol",
+				Name:             "GPT-6.2 Sol",
+				ContextWindow:    1_050_000,
+				MaxOutputTokens:  128_000,
+				SupportsThinking: true,
+				ReasoningLevels:  []string{"medium", "low", "high", "xhigh", "max"},
+				SupportsVision:   true,
+			},
+			{
+				ID:               "gpt-6.1-terra",
+				Name:             "GPT-6.1 Terra",
+				ContextWindow:    1_050_000,
+				MaxOutputTokens:  128_000,
+				SupportsThinking: true,
+				ReasoningLevels:  []string{"medium", "none", "low", "high", "xhigh", "max"},
+				SupportsVision:   true,
+			},
+			{
 				ID:               "gpt-6-astra",
 				Name:             "GPT-6 Astra",
 				ContextWindow:    1_050_000,

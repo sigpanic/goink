@@ -14,6 +14,7 @@ import { useChatHistory } from "./useChatHistory";
 import { useSlashCommands } from "./useSlashCommands";
 import type { AgentEvent, Turn, SendResult } from "./types";
 import { AgentEventType, emptySegment, filterSegmentsBySeq } from "./types";
+import type { ComposerItem } from "./composer/types";
 import finalizeTurn from "./finalizeTurn";
 import ChatComposer from "./ChatComposer";
 import ChatHeader from "./ChatHeader";
@@ -1034,9 +1035,12 @@ export default function ChatPanel({
     async (
       content: string,
       images: attachment.Ref[] = [],
+      items: ComposerItem[] = [],
     ): Promise<SendResult> => {
       if (!modelSelection)
         return { success: false, messageSaved: false, sessionId };
+      // 结构化上下文原样交给后端：offset/placeholder 由输入框导出，后端只做校验与渲染。
+      const context = items.length > 0 ? JSON.stringify({ items }) : "";
       if (images.length > 0 && !selectedModel?.model?.supports_vision) {
         toastError(t("chat.visionRequired"));
         return { success: false, messageSaved: false, sessionId };
@@ -1060,6 +1064,8 @@ export default function ChatPanel({
         turnId: 0,
         userMessage: content,
         userImages: images,
+        // 乐观 turn 直接用输入框导出的 items，气泡据此把占位换回 chip。
+        ...(items.length > 0 ? { userContext: items } : {}),
         userSentAt: new Date().toISOString(),
         segments: [],
         status: "streaming",
@@ -1120,6 +1126,7 @@ export default function ChatPanel({
             novel_id: novelId,
             message: content,
             images,
+            context,
             model_selection: modelSelection,
           }),
         );

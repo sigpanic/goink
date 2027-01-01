@@ -31,6 +31,8 @@ type RefreshQueue struct {
 	ch      chan RefreshTask
 	pending map[string]RefreshTask
 	mu      sync.Mutex
+	// maintenance 保证全量重建/清空与后台增量刷新互斥。
+	maintenance sync.RWMutex
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -156,6 +158,8 @@ func (q *RefreshQueue) doRefresh(task RefreshTask) {
 }
 
 func (q *RefreshQueue) doRefreshWithCtx(ctx context.Context, task RefreshTask) {
+	q.maintenance.RLock()
+	defer q.maintenance.RUnlock()
 
 	ch, err := q.chStore.GetByID(ctx, nil, task.NovelID, task.ChapterID)
 	if err != nil {
@@ -186,6 +190,9 @@ func (q *RefreshQueue) doRefreshWithCtx(ctx context.Context, task RefreshTask) {
 
 // RebuildNovel 无条件全量重建一部小说的向量索引，并在任务结束后整理推理内存。
 func (q *RefreshQueue) RebuildNovel(ctx context.Context, novelID int64) error {
+	q.maintenance.Lock()
+	defer q.maintenance.Unlock()
+
 	didInfer := false
 	defer func() {
 		if didInfer {
@@ -273,6 +280,12 @@ func (q *RefreshQueue) rebuildNovel(ctx context.Context, novelID int64, didInfer
 // 覆盖度依据：vec 表 DISTINCT chapter_id 集合 vs chapters 表实际 id 集合。
 // 幂等且可中断续跑：重建到一半被关闭，下次启动覆盖度检查发现缺失章节继续补建。
 func (q *RefreshQueue) RebuildAll(ctx context.Context) error {
+	q.maintenance.Lock()
+	defer q.maintenance.Unlock()
+	return q.rebuildAll(ctx)
+}
+
+func (q *RefreshQueue) rebuildAll(ctx context.Context) error {
 	didInfer := false
 	defer func() {
 		if didInfer {

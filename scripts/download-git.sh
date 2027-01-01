@@ -21,7 +21,9 @@ download_mingit() {
         exit 1
     fi
 
-    unzip -qo /tmp/mingit.zip -d "$RUNTIME_DIR/git"
+    # Git for Windows 2.56.1.windows.2 起其 Git Bash 不再提供 unzip，改用 Windows 自带 bsdtar
+    # （保留 zip 内目录结构，MinGit 的 cmd/ mingw64/ usr/ 直接在根目录）
+    /c/Windows/System32/tar.exe -xf "$(cygpath -w /tmp/mingit.zip)" -C "$(cygpath -w "$RUNTIME_DIR/git")"
     rm -f /tmp/mingit.zip
     echo "MinGit → $RUNTIME_DIR/git"
 }

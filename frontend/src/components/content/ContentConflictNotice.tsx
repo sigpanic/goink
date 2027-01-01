@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { DiffEditor } from "@/components/shared/MonacoEditor";
+import { DiffEditor } from "@/components/monaco/MonacoEditor";
 import { Loader2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useThemeStore } from "@/stores/useThemeStore";
 import { toErrorMessage } from "@/utils/error";
 import type {
   ConflictChoiceResult,
@@ -36,7 +35,6 @@ export default function ContentConflictNotice({
   onChoose,
 }: Props) {
   const { t } = useTranslation();
-  const { theme } = useThemeStore();
   const [open, setOpen] = useState(true);
   const [snapshot, setSnapshot] = useState<ConflictSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -180,7 +178,6 @@ export default function ContentConflictNotice({
                   <DiffEditor
                     height="100%"
                     language="markdown"
-                    theme={theme === "dark" ? "vs-dark" : "light"}
                     original={snapshot.diskContent}
                     modified={snapshot.localContent}
                     options={{

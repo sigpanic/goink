@@ -7,17 +7,18 @@ import {
   useImperativeHandle,
 } from "react";
 import type { OnMount } from "@monaco-editor/react";
-import { DiffEditor } from "@/components/shared/MonacoEditor";
+import { DiffEditor } from "@/components/monaco/MonacoEditor";
 import { FileText, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toastError } from "@/utils/toast";
 import { toErrorMessage } from "@/utils/error";
+import { GetChapters, GetVolumes } from "@/lib/wailsjs/go/app/App";
+import { chapterKeys, volumeKeys } from "@/lib/queryKeys";
 import { useEditorTabs } from "./useEditorTabs";
 import { useEditorTabsStore } from "./useEditorTabsStore";
 import { useNovelStore } from "@/components/novel/useNovelStore";
 import { useEditorStore } from "@/stores/useEditorStore";
-import { useThemeStore, type Theme } from "@/stores/useThemeStore";
 import { aiFileVersion } from "./aiFileChanges";
 import {
   cachedFileDescription,
@@ -27,6 +28,7 @@ import type { ChapterMetadata } from "./fileDescription";
 import TabBar from "./TabBar";
 import ContentEditor from "./ContentEditor";
 import OutlineViewer from "./OutlineViewer";
+import PaperSheet from "./PaperSheet";
 import SkillPreview from "./SkillPreview";
 import { useFileContent } from "./useFileContent";
 import { useSaveContent } from "./useSaveContent";
@@ -45,8 +47,6 @@ import {
 } from "./types";
 import type { EditorTab } from "./types";
 import "./ContentPanel.css";
-
-const MONACO_THEME: Record<Theme, string> = { light: "light", dark: "vs-dark" };
 
 export interface ContentPanelHandle {
   openFile: (
@@ -106,7 +106,27 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
       initRef,
     } = useEditorTabs(novelId);
 
-    const { theme } = useThemeStore();
+    // 纸张页眉要显示所属卷名。章节与卷列表侧栏已经查过，这里共享同一份缓存
+    // （全局 staleTime 30s，多一处订阅不带来额外请求）。查询范围按路径类型收窄：
+    // 卷纲路径自身已经定位到卷，不该因此去拉整份章节列表。
+    const activePath =
+      activeTab?.type === "file" ? activeTab.path : undefined;
+    const isChapterFile =
+      !!activePath &&
+      (activePath.startsWith("chapters/") ||
+        activePath.startsWith("outlines/"));
+    const needsVolume = isChapterFile || isVolumeOutlinePath(activePath ?? "");
+    const { data: chapterRows } = useQuery({
+      queryKey: chapterKeys.list(novelId),
+      queryFn: async () => (await GetChapters(novelId)) ?? [],
+      enabled: novelId > 0 && isChapterFile,
+    });
+    const { data: volumeRows } = useQuery({
+      queryKey: volumeKeys.list(novelId),
+      queryFn: async () => (await GetVolumes(novelId)) ?? [],
+      enabled: novelId > 0 && needsVolume,
+    });
+
     const [isLoading, setIsLoading] = useState(false);
     const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
     const pendingHighlightRef = useRef<{
@@ -979,7 +999,6 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
               <DiffEditor
                 height="100%"
                 language="markdown"
-                theme={MONACO_THEME[theme]}
                 original={activeTab.original}
                 modified={activeTab.modified}
                 onMount={(editor) => {
@@ -1019,6 +1038,20 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
 
     // File tab
     const viewMode = activeTab.viewMode || "content";
+    // 纸张只用于"纸上的内容"：正文、大纲编辑、大纲预览。
+    // 技能预览、技能表单、diff 属于工具视图，保持原有布局。
+    const paperView =
+      viewMode === "content" ||
+      viewMode === "outline-edit" ||
+      viewMode === "outline";
+    const chapterRow = chapterRows?.find(
+      (row) =>
+        row.file_path === activeTab.path ||
+        row.outline_file_path === activeTab.path,
+    );
+    const volumeName = volumeRows?.find(
+      (row) => row.id === chapterRow?.volume_id,
+    )?.name;
     const conflictOutline =
       viewMode === "outline" || viewMode === "outline-edit";
     const conflictPath = conflictOutline
@@ -1035,10 +1068,18 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
           onSelect={setActiveTabId}
           onClose={handleCloseTab}
         />
-        <div className="flex items-center justify-between px-4 py-2 border-b shrink-0 select-none">
-          <span className="text-sm font-medium truncate">
-            {activeTab.title}
-          </span>
+        {/* 纸张化视图里章名已经印在纸顶，工具栏不再重复显示；工具视图保留标题。
+            工具栏用 panel 层底色，与下方纸张外的 canvas 拉开一档。 */}
+        <div
+          className={`flex items-center bg-sidebar px-4 py-2 border-b shrink-0 select-none ${
+            paperView ? "justify-end" : "justify-between"
+          }`}
+        >
+          {!paperView && (
+            <span className="text-sm font-medium truncate">
+              {activeTab.title}
+            </span>
+          )}
           <div className="flex items-center gap-0.5 shrink-0">
             {isStandaloneMarkdownPath(activeTab.path) ? (
               <button
@@ -1168,29 +1209,46 @@ const ContentPanel = forwardRef<ContentPanelHandle>(
               }}
             />
           ) : viewMode === "content" ? (
-            <ContentEditor
-              key={`${activeTab.id}:content`}
-              positionKey={positionKeyFor(activeTab, "content")}
-              value={activeTab.content ?? ""}
-              onChange={(v) => handleEditorChange(activeTab.id, v)}
-              onMount={handleEditorMount}
-              editorTheme={MONACO_THEME[theme]}
-            />
+            <PaperSheet eyebrow={volumeName} title={activeTab.title}>
+              <ContentEditor
+                key={`${activeTab.id}:content`}
+                positionKey={positionKeyFor(activeTab, "content")}
+                value={activeTab.content ?? ""}
+                onChange={(v) => handleEditorChange(activeTab.id, v)}
+                onMount={handleEditorMount}
+                quoteSource={
+                  activeTab.readOnly
+                    ? undefined
+                    : { novelId, path: activeTab.path }
+                }
+              />
+            </PaperSheet>
           ) : viewMode === "outline-edit" ? (
-            <ContentEditor
-              key={`${activeTab.id}:outline-edit`}
-              positionKey={positionKeyFor(activeTab, "outline-edit")}
-              value={activeTab.outlineContent ?? ""}
-              onChange={(v) => handleOutlineEditorChange(activeTab.id, v)}
-              onMount={handleEditorMount}
-              editorTheme={MONACO_THEME[theme]}
-            />
+            <PaperSheet eyebrow={volumeName} title={activeTab.title}>
+              <ContentEditor
+                key={`${activeTab.id}:outline-edit`}
+                positionKey={positionKeyFor(activeTab, "outline-edit")}
+                value={activeTab.outlineContent ?? ""}
+                onChange={(v) => handleOutlineEditorChange(activeTab.id, v)}
+                onMount={handleEditorMount}
+                quoteSource={
+                  activeTab.readOnly
+                    ? undefined
+                    : {
+                        novelId,
+                        path: activeTab.outlinePath ?? activeTab.path,
+                      }
+                }
+              />
+            </PaperSheet>
           ) : (
-            <OutlineViewer
-              key={`${activeTab.id}:outline`}
-              positionKey={positionKeyFor(activeTab, "outline")}
-              content={activeTab.outlineContent ?? ""}
-            />
+            <PaperSheet eyebrow={volumeName} title={activeTab.title}>
+              <OutlineViewer
+                key={`${activeTab.id}:outline`}
+                positionKey={positionKeyFor(activeTab, "outline")}
+                content={activeTab.outlineContent ?? ""}
+              />
+            </PaperSheet>
           )}
         </div>
       </main>

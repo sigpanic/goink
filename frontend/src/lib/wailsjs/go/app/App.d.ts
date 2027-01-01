@@ -23,6 +23,7 @@ import {mcpserver} from '../models';
 import {mcpclient} from '../models';
 import {session} from '../models';
 import {config} from '../models';
+import {thanks} from '../models';
 import {volume} from '../models';
 import {writing} from '../models';
 import {imp} from '../models';
@@ -192,9 +193,13 @@ export function GetSettings():Promise<config.AppSettings>;
 
 export function GetStartupState():Promise<app.StartupState>;
 
+export function GetStorageStats():Promise<storage.StorageStats>;
+
 export function GetStoryArcs(arg1:number):Promise<Array<storyarc.StoryArc>>;
 
 export function GetStyleSample(arg1:number):Promise<style.Sample>;
+
+export function GetThanksSponsors(arg1:boolean):Promise<thanks.Result>;
 
 export function GetTimelineEntries(arg1:number):Promise<Array<timeline.TimelineEntry>>;
 
@@ -319,3 +324,5 @@ export function UpdateStyleSample(arg1:app.UpdateStyleSampleInput):Promise<style
 export function UpdateTimelineEntry(arg1:number,arg2:number,arg3:app.UpdateTimelineEntryInput):Promise<void>;
 
 export function UpdateVolume(arg1:number,arg2:number,arg3:string):Promise<void>;
+
+export function VacuumMainDB():Promise<storage.VacuumResult>;

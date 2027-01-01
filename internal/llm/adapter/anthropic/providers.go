@@ -25,6 +25,15 @@ var builtin = adapter.ProviderMap{
 				SupportsVision:   true,
 			},
 			{
+				ID:               "claude-fable-5-2",
+				Name:             "Claude Fable 5.2",
+				ContextWindow:    1_000_000,
+				MaxOutputTokens:  128_000,
+				SupportsThinking: true,
+				ReasoningLevels:  []string{"high", "low", "medium", "xhigh", "max"},
+				SupportsVision:   true,
+			},
+			{
 				ID:               "claude-sonnet-5-5",
 				Name:             "Claude Sonnet 5.5",
 				ContextWindow:    1_000_000,

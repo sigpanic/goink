@@ -88,16 +88,17 @@ export default function StatusBar() {
   }
 
   return (
-    <div className="relative h-7 flex items-center justify-between px-4 border-t bg-sidebar text-xs text-muted-foreground select-none">
-      <div className="flex items-center gap-4">
+    <div className="relative h-[26px] flex items-center justify-between px-3 border-t border-border-subtle bg-sidebar text-[11px] text-muted-foreground select-none">
+      <div className="flex items-center gap-2">
         <span
-          className="cursor-default"
+          className="cursor-default tabular-nums"
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
           {t("shell.wordCount")} {stats.wordCount}
         </span>
-        <span>
+        <span className="w-0.5 h-0.5 rounded-full bg-current opacity-40" />
+        <span className="tabular-nums">
           {t("shell.lineCount")} {stats.lineCount}
         </span>
       </div>
@@ -147,10 +148,14 @@ export default function StatusBar() {
         </div>
       )}
 
-      <span className="flex items-center gap-1">
-        <span
-          className={`w-1.5 h-1.5 rounded-full ${isDirty ? "bg-status-warning" : "bg-status-ok"}`}
-        />
+      <span
+        className={`inline-flex items-center gap-1 h-[17px] px-2 rounded-full ${
+          isDirty
+            ? "bg-warning text-warning-foreground"
+            : "bg-success text-success-foreground"
+        }`}
+      >
+        <span className="w-1 h-1 rounded-full bg-current opacity-70" />
         {isDirty ? t("shell.unsaved") : t("shell.saved")}
       </span>
     </div>

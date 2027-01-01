@@ -135,12 +135,12 @@ func TestRequestModelDefaultsAndOutputLimits(t *testing.T) {
 	}{
 		{name: "unknown model", model: "relay-model", want: 4096},
 		{name: "configured unknown", model: "relay-model", configured: 8192, want: 8192},
-		{name: "custom lower cap", model: "gemini-4-argon", configured: 1000, want: 1000},
-		{name: "cannot raise official cap", model: "gemini-4-argon", configured: 100000, want: 65536},
+		{name: "custom lower cap", model: "gemini-3.8-flash", configured: 1000, want: 1000},
+		{name: "cannot raise official cap", model: "gemini-3.8-flash", configured: 100000, want: 65536},
 		{name: "explicit output", model: "gemini-3.8-flash", requested: ptr(512), want: 512},
 		{name: "zero", model: "gemini-3.8-flash", requested: ptr(0), wantError: true},
 		{name: "negative", model: "relay-model", requested: ptr(-1), wantError: true},
-		{name: "over cap", model: "gemini-4-argon", requested: ptr(65537), wantError: true},
+		{name: "over cap", model: "gemini-3.8-flash", requested: ptr(65537), wantError: true},
 		{name: "over custom cap", model: "relay-model", configured: 1000, requested: ptr(1001), wantError: true},
 		{name: "empty", wantError: true},
 	} {

@@ -1,18 +1,22 @@
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { OnMount } from "@monaco-editor/react";
-import Editor from "@/components/shared/MonacoEditor";
+import Editor from "@/components/monaco/MonacoEditor";
 import EditorContextMenu from "./context-menu/EditorContextMenu";
 import { useEditorContextMenu } from "./context-menu/useEditorContextMenu";
+import SelectionQuoteToolbar, {
+  type SelectionQuoteHandle,
+} from "./SelectionQuoteToolbar";
 import { useEditorTabsStore } from "./useEditorTabsStore";
 
 interface Props {
   value: string;
   onChange: (value: string | undefined) => void;
   onMount: OnMount;
-  editorTheme?: string;
   // 位置键 `novelId:path:mode`：按 (tab, mode) 独立保存/恢复 Monaco viewState
   // （滚动 + 光标 + 折叠）。不传则不记忆。
   positionKey?: string;
+  // 传入选区引用目标后显示「添加到对话」悬浮按钮；只读/预览场景不传。
+  quoteSource?: { novelId: number; path: string };
 }
 
 type EditorInstance = Parameters<OnMount>[0];
@@ -22,14 +26,24 @@ export default function ContentEditor({
   value,
   onChange,
   onMount,
-  editorTheme,
   positionKey,
+  quoteSource,
 }: Props) {
-  const { menu, closeMenu, attach } = useEditorContextMenu();
+  const [editorInstance, setEditorInstance] = useState<EditorInstance | null>(
+    null,
+  );
+  const toolbarRef = useRef<SelectionQuoteHandle>(null);
+  const { menu, closeMenu, attach } = useEditorContextMenu(
+    quoteSource
+      ? { onQuote: () => toolbarRef.current?.openForSelection() }
+      : undefined,
+  );
 
   const handleMount: OnMount = useCallback(
     (editor, monaco) => {
       attach(editor, monaco);
+      setEditorInstance(editor);
+      editor.onDidDispose(() => setEditorInstance(null));
       if (positionKey) {
         const saved =
           useEditorTabsStore.getState().positions[positionKey]?.viewState;
@@ -75,7 +89,6 @@ export default function ContentEditor({
       <Editor
         height="100%"
         language="plaintext"
-        theme={editorTheme ?? "light"}
         value={value}
         onChange={onChange}
         onMount={handleMount}
@@ -83,6 +96,8 @@ export default function ContentEditor({
           minimap: { enabled: false },
           lineNumbers: "on",
           scrollBeyondLastLine: false,
+          // 纸面延伸出视口下沿，正文滚到文末时也要留出纸的余白，否则最后一行顶在屏幕底边。
+          padding: { top: 8, bottom: 96 },
           fontSize: 17,
           lineHeight: 30,
           fontFamily: "'Noto Serif SC', 'Source Han Serif SC', serif",
@@ -104,6 +119,11 @@ export default function ContentEditor({
           quickSuggestions: false,
           wordBasedSuggestions: "off",
         }}
+      />
+      <SelectionQuoteToolbar
+        ref={toolbarRef}
+        editor={editorInstance}
+        source={quoteSource}
       />
       {menu && (
         <EditorContextMenu

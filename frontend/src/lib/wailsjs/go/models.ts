@@ -277,6 +277,7 @@ export namespace app {
 	    novel_id: number;
 	    message: string;
 	    images?: attachment.Ref[];
+	    context?: string;
 	    model_selection: adapter.ModelSelection;
 	
 	    static createFrom(source: any = {}) {
@@ -289,6 +290,7 @@ export namespace app {
 	        this.novel_id = source["novel_id"];
 	        this.message = source["message"];
 	        this.images = this.convertValues(source["images"], attachment.Ref);
+	        this.context = source["context"];
 	        this.model_selection = this.convertValues(source["model_selection"], adapter.ModelSelection);
 	    }
 	
@@ -1088,6 +1090,7 @@ export namespace app {
 	    name: string;
 	    description: string;
 	    type: string;
+	    path: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SlashCommand(source);
@@ -1098,6 +1101,7 @@ export namespace app {
 	        this.name = source["name"];
 	        this.description = source["description"];
 	        this.type = source["type"];
+	        this.path = source["path"];
 	    }
 	}
 	export class StartupState {
@@ -3430,6 +3434,34 @@ export namespace skill {
 
 export namespace storage {
 	
+	export class NovelStorage {
+	    id: number;
+	    title: string;
+	    totalBytes: number;
+	    contentBytes: number;
+	    gitBytes: number;
+	    assetBytes: number;
+	    otherBytes: number;
+	    vectorChunks: number;
+	    vectorBytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new NovelStorage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.totalBytes = source["totalBytes"];
+	        this.contentBytes = source["contentBytes"];
+	        this.gitBytes = source["gitBytes"];
+	        this.assetBytes = source["assetBytes"];
+	        this.otherBytes = source["otherBytes"];
+	        this.vectorChunks = source["vectorChunks"];
+	        this.vectorBytes = source["vectorBytes"];
+	    }
+	}
 	export class PageResult_github_com_sigpanic_goink_app_SessionMeta_ {
 	    items: app.SessionMeta[];
 	    total: number;
@@ -3619,6 +3651,116 @@ export namespace storage {
 		    }
 		    return a;
 		}
+	}
+	export class StorageCategory {
+	    key: string;
+	    bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new StorageCategory(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.bytes = source["bytes"];
+	    }
+	}
+	export class VectorDBStats {
+	    path: string;
+	    fileBytes: number;
+	    chunks: number;
+	    estimatedBytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new VectorDBStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.fileBytes = source["fileBytes"];
+	        this.chunks = source["chunks"];
+	        this.estimatedBytes = source["estimatedBytes"];
+	    }
+	}
+	export class StorageStats {
+	    dataDir: string;
+	    dataDirBytes: number;
+	    dataDirFreeBytes: number;
+	    mainDBBytes: number;
+	    mainDBPageBytes: number;
+	    mainDBFreeBytes: number;
+	    messagesBytes: number;
+	    operationLogBytes: number;
+	    otherMainDBBytes: number;
+	    vectorDB: VectorDBStats;
+	    localDataDir: string;
+	    localDataBytes: number;
+	    configDir: string;
+	    configDirBytes: number;
+	    tempDirFreeBytes: number;
+	    categories: StorageCategory[];
+	    novels: NovelStorage[];
+	
+	    static createFrom(source: any = {}) {
+	        return new StorageStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dataDir = source["dataDir"];
+	        this.dataDirBytes = source["dataDirBytes"];
+	        this.dataDirFreeBytes = source["dataDirFreeBytes"];
+	        this.mainDBBytes = source["mainDBBytes"];
+	        this.mainDBPageBytes = source["mainDBPageBytes"];
+	        this.mainDBFreeBytes = source["mainDBFreeBytes"];
+	        this.messagesBytes = source["messagesBytes"];
+	        this.operationLogBytes = source["operationLogBytes"];
+	        this.otherMainDBBytes = source["otherMainDBBytes"];
+	        this.vectorDB = this.convertValues(source["vectorDB"], VectorDBStats);
+	        this.localDataDir = source["localDataDir"];
+	        this.localDataBytes = source["localDataBytes"];
+	        this.configDir = source["configDir"];
+	        this.configDirBytes = source["configDirBytes"];
+	        this.tempDirFreeBytes = source["tempDirFreeBytes"];
+	        this.categories = this.convertValues(source["categories"], StorageCategory);
+	        this.novels = this.convertValues(source["novels"], NovelStorage);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class VacuumResult {
+	    FreelistBefore: number;
+	    FreelistAfter: number;
+	    Skipped: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new VacuumResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.FreelistBefore = source["FreelistBefore"];
+	        this.FreelistAfter = source["FreelistAfter"];
+	        this.Skipped = source["Skipped"];
+	    }
 	}
 
 }
@@ -3837,6 +3979,63 @@ export namespace style {
 	        this.paragraph_count = source["paragraph_count"];
 	        this.avg_para_len = source["avg_para_len"];
 	    }
+	}
+
+}
+
+export namespace thanks {
+	
+	export class Sponsor {
+	    name?: string;
+	    url?: string;
+	    date: string;
+	    anonymous?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Sponsor(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.url = source["url"];
+	        this.date = source["date"];
+	        this.anonymous = source["anonymous"];
+	    }
+	}
+	export class Result {
+	    sponsors: Sponsor[];
+	    source: string;
+	    warningCode?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Result(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sponsors = this.convertValues(source["sponsors"], Sponsor);
+	        this.source = source["source"];
+	        this.warningCode = source["warningCode"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

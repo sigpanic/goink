@@ -18,6 +18,7 @@
  * - components/ui/: shadcn/ui generated code
  * - useTheme.ts: theme hook itself
  * - Markdown.tsx: dark ternary for markdown rendering
+ * - *.test.ts(x): fixtures need real color literals; not rendered UI
  */
 
 import { readFileSync, readdirSync, statSync } from 'fs'
@@ -70,6 +71,9 @@ function shouldSkipFile(filePath) {
   if (SKIP_FILES.has(name)) return true
   // Markdown.tsx dark ternary is exempted
   if (name === 'Markdown.tsx') return true
+  // 测试文件不渲染业务界面，且 fixture 需要真实颜色字面量（含 oklch）
+  // 来驱动颜色解析逻辑，"不得硬编码颜色"的规则不适用。
+  if (/\.test\.(ts|tsx)$/.test(name)) return true
   return false
 }
 

@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import PageHeader from "@/components/sidebar/PageHeader";
 import { useFocusStore } from "@/stores/useFocusStore";
 import { usePanelStore } from "@/stores/usePanelStore";
 import type { character } from "@/lib/wailsjs/go/models";
@@ -127,26 +128,26 @@ export default function CharacterList({ novelId }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-between px-3 py-2.5 border-b">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {t("character.character")} ({characters.length})
-        </span>
-        <button
-          type="button"
-          aria-label={t("characterGroup.create")}
-          title={t("characterGroup.create")}
-          disabled={
-            novelId <= 0 || groupsQuery.isLoading || groupsQuery.isError
-          }
-          onClick={() => {
-            setActivePanel("characters");
-            editGroup(novelId, null);
-          }}
-          className="rounded p-1 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      <PageHeader
+        title={`${t("character.character")} (${characters.length})`}
+        actions={
+          <button
+            type="button"
+            aria-label={t("characterGroup.create")}
+            title={t("characterGroup.create")}
+            disabled={
+              novelId <= 0 || groupsQuery.isLoading || groupsQuery.isError
+            }
+            onClick={() => {
+              setActivePanel("characters");
+              editGroup(novelId, null);
+            }}
+            className="rounded p-1 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        }
+      />
 
       <div className="px-2 py-1.5 border-b">
         <SearchInput

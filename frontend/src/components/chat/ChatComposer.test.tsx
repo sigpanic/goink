@@ -58,6 +58,76 @@ vi.mock("./ChatImages", () => ({
   ),
 }));
 
+// 用受控性最弱的 textarea 替代 Lexical 输入框，保留句柄契约，
+// 让草稿、发送、图片逻辑仍可在 jsdom 中覆盖。
+vi.mock("./composer/ChatRichInput", async () => {
+  const React = await import("react");
+  const Mock = React.forwardRef(function MockChatRichInput(
+    props: {
+      placeholder: string;
+      disabled: boolean;
+      onChange: (text: string, items: unknown[]) => void;
+      onSlashQuery: (query: string | null) => void;
+      onSubmit: () => void;
+      onPasteImages: (files: File[]) => void;
+      onKeyCommand: (key: string) => boolean;
+    },
+    ref: React.Ref<unknown>,
+  ) {
+    const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+    const textRef = React.useRef("");
+    const update = (text: string) => {
+      textRef.current = text;
+      if (textareaRef.current) textareaRef.current.value = text;
+      props.onChange(text, []);
+    };
+    React.useImperativeHandle(ref, () => ({
+      getDoc: () => ({ text: textRef.current, items: [] }),
+      getState: () => ({ text: textRef.current }),
+      isEmpty: () => textRef.current.trim() === "",
+      clear: () => update(""),
+      focus: () => textareaRef.current?.focus(),
+      setText: update,
+      setDocFromText: update,
+      setDocFromState: (state: unknown) =>
+        update((state as { text?: string } | null)?.text ?? ""),
+      insertQuote: () => {},
+      insertSkill: () => {},
+    }));
+    return (
+      <textarea
+        ref={textareaRef}
+        placeholder={props.placeholder}
+        disabled={props.disabled}
+        onInput={(event) => update(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            if (!props.onKeyCommand("Enter")) props.onSubmit();
+            return;
+          }
+          if (["ArrowDown", "ArrowUp", "Tab", "Escape"].includes(event.key)) {
+            if (props.onKeyCommand(event.key)) event.preventDefault();
+          }
+        }}
+        onPaste={(event) => {
+          const files = Array.from(event.clipboardData.items)
+            .filter(
+              (item) => item.kind === "file" && item.type.startsWith("image/"),
+            )
+            .map((item) => item.getAsFile())
+            .filter((file): file is File => file !== null);
+          if (files.length > 0) {
+            event.preventDefault();
+            props.onPasteImages(files);
+          }
+        }}
+      />
+    );
+  });
+  return { default: Mock };
+});
+
 function renderInput(extra: Partial<ComponentProps<typeof ChatComposer>> = {}) {
   const props: ComponentProps<typeof ChatComposer> = {
     novelId: 7,
@@ -99,7 +169,12 @@ function renderInput(extra: Partial<ComponentProps<typeof ChatComposer>> = {}) {
 const picture = () =>
   new File(["image bytes"], "picture.png", { type: "image/png" });
 const refsKey = "goink_chat_images_";
-const textKey = "goink_chat_draft_";
+const composerKey = "goink_chat_composer_";
+const draftText = (key: string): string | null => {
+  const raw = localStorage.getItem(composerKey + key);
+  if (!raw) return null;
+  return (JSON.parse(raw) as { state: { text: string } }).state.text;
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -166,9 +241,11 @@ it("imports files separately, switches quality, and sends an image-only referenc
     target: { value: "original" },
   });
   fireEvent.click(screen.getByRole("button", { name: "chat.sendMessage" }));
-  expect(view.props.onSend).toHaveBeenCalledWith("", [
-    { attachment_id: "picture-id", variant: "original" },
-  ]);
+  expect(view.props.onSend).toHaveBeenCalledWith(
+    "",
+    [{ attachment_id: "picture-id", variant: "original" }],
+    [],
+  );
   expect(fixture.deleteImage).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByText("picture-id")).toBeNull());
   expect(localStorage.getItem(refsKey + "new_7")).toBeNull();
@@ -385,13 +462,13 @@ it.each([false, true])(
     if (messageSaved) {
       expect(screen.getByRole("textbox")).toHaveValue("");
       expect(screen.queryByText("picture-id")).toBeNull();
-      expect(localStorage.getItem(textKey + "session_7")).toBeNull();
+      expect(localStorage.getItem(composerKey + "session_7")).toBeNull();
       expect(localStorage.getItem(refsKey + "session_7")).toBeNull();
       return;
     }
     expect(screen.getByRole("textbox")).toHaveValue("describe this");
     expect(screen.getByText("picture-id")).toBeVisible();
-    expect(localStorage.getItem(textKey + "session_7")).toBe("describe this");
+    expect(draftText("session_7")).toBe("describe this");
     expect(
       JSON.parse(localStorage.getItem(refsKey + "session_7")!),
     ).toHaveLength(1);
@@ -428,9 +505,9 @@ it.each(["enter", "button"])(
     } else {
       fireEvent.click(screen.getByRole("button", { name: "chat.sendMessage" }));
     }
-    expect(view.props.onSend).toHaveBeenCalledExactlyOnceWith("hello", []);
+    expect(view.props.onSend).toHaveBeenCalledExactlyOnceWith("hello", [], []);
     expect(textarea).toHaveValue("");
-    expect(localStorage.getItem(textKey + "new_7")).toBeNull();
+    expect(localStorage.getItem(composerKey + "new_7")).toBeNull();
     await act(async () => {});
     view.update({ draftKey: "session_8" });
     view.update({ draftKey: "new_7" });
@@ -443,15 +520,22 @@ it("saves text before switching drafts and flushes the current draft on unload",
   const textarea = screen.getByRole("textbox");
   fireEvent.input(textarea, { target: { value: "first draft" } });
   view.update({ draftKey: "session_8" });
-  expect(localStorage.getItem(textKey + "new_7")).toBe("first draft");
+  expect(draftText("new_7")).toBe("first draft");
   expect(textarea).toHaveValue("");
   fireEvent.input(textarea, { target: { value: "second draft" } });
   fireEvent(window, new Event("beforeunload"));
-  expect(localStorage.getItem(textKey + "session_8")).toBe("second draft");
+  expect(draftText("session_8")).toBe("second draft");
   view.update({ draftKey: "new_7" });
   expect(textarea).toHaveValue("first draft");
   view.update({ draftKey: "session_8" });
   expect(textarea).toHaveValue("second draft");
+});
+
+it("migrates a legacy plain text draft into the composer", () => {
+  localStorage.setItem("goink_chat_draft_new_7", "legacy draft");
+  renderInput();
+  expect(screen.getByRole("textbox")).toHaveValue("legacy draft");
+  expect(localStorage.getItem("goink_chat_draft_new_7")).toBeNull();
 });
 
 it("keeps a new draft when an earlier send fails", async () => {
@@ -482,7 +566,7 @@ it("does not restore an unconfirmed send when onSend unexpectedly rejects", asyn
     expect(fixture.toastError).toHaveBeenCalledWith("connection lost"),
   );
   expect(screen.getByRole("textbox")).toHaveValue("");
-  expect(localStorage.getItem(textKey + "new_7")).toBeNull();
+  expect(localStorage.getItem(composerKey + "new_7")).toBeNull();
 });
 
 it("rejects invalid files and limits a batch to four imported images", async () => {

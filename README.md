@@ -194,7 +194,8 @@ AI 不会直接改正文。每次编辑系统先生成 Diff，等你批准再写
 
 从 [Releases](https://github.com/sigpanic/goink/releases) 下载对应平台安装包：
 
-- **Windows** — 运行安装程序
+- **Windows** — 运行安装程序（`goink-v*-windows-amd64.exe`）
+- **Windows 便携版** — 下载 `goink-v*-windows-amd64-portable.zip`，解压到任意可写目录直接运行；不写注册表，可放进 Google Drive 等同步目录跨设备使用，更新时退出 Goink 后解压覆盖同名文件即可
 - **macOS** — 打开 DMG，拖入 Applications
 - **Linux** — 运行 AppImage
 
@@ -264,6 +265,9 @@ Goink 开发过程中使用了多种 AI 服务（含订阅费用）。如果 Goi
   </a>
   <a href="https://github.com/NiuToRn" title="NiuToRn">
     <img src="https://avatars.githubusercontent.com/NiuToRn?v=4" width="50" height="50" style="border-radius:50%" alt="NiuToRn" />
+  </a>
+  <a href="https://github.com/g1115j" title="g1115j">
+    <img src="https://avatars.githubusercontent.com/g1115j?v=4" width="50" height="50" style="border-radius:50%" alt="g1115j" />
   </a>
 </p>
 

@@ -10,6 +10,7 @@ import (
 	"github.com/sigpanic/goink/internal/config"
 	"github.com/sigpanic/goink/internal/llm/adapter"
 	"github.com/sigpanic/goink/internal/session"
+	"github.com/sigpanic/goink/internal/usercontext"
 	"gorm.io/gorm"
 )
 
@@ -24,12 +25,13 @@ type TurnInput struct {
 	Model          adapter.ModelInfo
 	User           session.Message
 	Images         []attachment.Ref
+	UserContext    *usercontext.Context
 	SystemMessages *agentcfg.SystemMessages
-	SlashInject    string
 }
 
 func (s *Service) SaveTurn(ctx context.Context, input TurnInput) error {
-	if strings.TrimSpace(input.User.Content) == "" && len(input.Images) == 0 {
+	hasContext := input.UserContext != nil && len(input.UserContext.Items) > 0
+	if strings.TrimSpace(input.User.Content) == "" && len(input.Images) == 0 && !hasContext {
 		return fmt.Errorf("消息不能为空")
 	}
 	if len(input.Images) > 4 {
@@ -50,17 +52,15 @@ func (s *Service) SaveTurn(ctx context.Context, input TurnInput) error {
 	if err != nil {
 		return err
 	}
+	if hasContext {
+		user.ExtraMetadata, err = session.SetMetadataField(user.ExtraMetadata, "user_context", input.UserContext)
+		if err != nil {
+			return err
+		}
+	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if input.SystemMessages != nil {
 			if err := writeSystemMessages(tx, user.SessionID, user.TurnID, input.SystemMessages); err != nil {
-				return err
-			}
-		}
-		if input.SlashInject != "" {
-			if err := tx.Create(&session.Message{
-				SessionID: user.SessionID, TurnID: user.TurnID, Role: "user",
-				Content: input.SlashInject, Version: user.Version, ToAPI: true, ToFrontend: false, AgentType: "main",
-			}).Error; err != nil {
 				return err
 			}
 		}

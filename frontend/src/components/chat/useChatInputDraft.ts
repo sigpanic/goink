@@ -6,10 +6,37 @@ import { toastError } from "@/utils/toast";
 import { errorCodeMessage, toErrorMessage } from "@/utils/error";
 import { AppErr, unwrapResult } from "@/utils/wailsResult";
 import type { SendResult } from "./types";
+import type { ComposerHandle, ComposerItem } from "./composer/types";
 
-// 草稿 localStorage key 前缀（per-session 持久化，沿用 goink_ 惯例）
-const DRAFT_PREFIX = "goink_chat_draft_";
+// 草稿 localStorage key：新格式保存富文本编辑器状态，旧格式为纯文本，读取时兼容。
+const COMPOSER_PREFIX = "goink_chat_composer_";
+const LEGACY_DRAFT_PREFIX = "goink_chat_draft_";
 const IMAGE_DRAFT_PREFIX = "goink_chat_images_";
+
+interface SavedComposer {
+  v: 1;
+  state: unknown;
+}
+
+function loadComposerDraft(key: string): SavedComposer | null {
+  try {
+    const raw = localStorage.getItem(COMPOSER_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedComposer;
+    if (parsed && parsed.v === 1 && parsed.state) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveComposerDraft(key: string, state: unknown) {
+  if (!state) {
+    localStorage.removeItem(COMPOSER_PREFIX + key);
+    return;
+  }
+  localStorage.setItem(COMPOSER_PREFIX + key, JSON.stringify({ v: 1, state }));
+}
 
 function loadImageDraft(key: string): attachment.Ref[] {
   try {
@@ -35,7 +62,11 @@ interface Options {
   novelId: number;
   draftKey: string;
   disabled: boolean;
-  onSend: (message: string, images: attachment.Ref[]) => Promise<SendResult>;
+  onSend: (
+    message: string,
+    images: attachment.Ref[],
+    items: ComposerItem[],
+  ) => Promise<SendResult>;
 }
 
 export default function useChatInputDraft({
@@ -52,7 +83,7 @@ export default function useChatInputDraft({
   const importingRef = useRef(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const removingRef = useRef(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<ComposerHandle | null>(null);
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastDraftKeyRef = useRef(draftKey);
 
@@ -149,127 +180,141 @@ export default function useChatInputDraft({
     [disabled, novelId, saveImages, t],
   );
 
-  const submit = useCallback(
-    (value: string) => {
-      if (removingRef.current) return;
-      const sentImages = imagesRef.current;
-      const scope = lastDraftKeyRef.current;
-      saveImages(scope, []);
-      const restore = (sessionId: string) => {
-        const target = sessionId || scope;
-        const isCurrent = lastDraftKeyRef.current === target;
-        const currentText = isCurrent
-          ? textareaRef.current?.value
-          : localStorage.getItem(DRAFT_PREFIX + target);
-        const currentImages = isCurrent
-          ? imagesRef.current
-          : loadImageDraft(target);
-        if (currentText || currentImages.length) return;
-        localStorage.setItem(DRAFT_PREFIX + target, value);
-        saveImages(target, sentImages);
-        if (isCurrent && textareaRef.current) {
-          textareaRef.current.value = value;
-          textareaRef.current.style.height = "auto";
-          textareaRef.current.style.height =
-            Math.min(textareaRef.current.scrollHeight, 180) + "px";
-          setHasContent(value.trim().length > 0);
-        }
-      };
-      void onSend(value, sentImages)
-        .then((result) => {
-          if (!result.messageSaved) restore(result.sessionId);
-        })
-        .catch((err) => {
-          toastError(toErrorMessage(err, t("chat.chatError")));
-        });
-      const textarea = textareaRef.current;
-      if (textarea) {
-        textarea.value = "";
-        textarea.style.height = "auto";
-      }
-      setHasContent(false);
-      // 发送成功：清掉已落盘/待写入的草稿
-      if (draftTimerRef.current) {
-        clearTimeout(draftTimerRef.current);
-        draftTimerRef.current = null;
-      }
-      localStorage.removeItem(DRAFT_PREFIX + lastDraftKeyRef.current);
-    },
-    [onSend, saveImages, t],
-  );
-
-  const updateText = useCallback((target: HTMLTextAreaElement) => {
-    target.style.height = "auto";
-    target.style.height = Math.min(target.scrollHeight, 180) + "px";
-    setHasContent(target.value.trim().length > 0);
-    // 草稿持久化：防抖 300ms 落盘（与 useLayoutState 同风格）
-    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
-    draftTimerRef.current = setTimeout(() => {
+  const clearDraftTimer = useCallback(() => {
+    if (draftTimerRef.current) {
+      clearTimeout(draftTimerRef.current);
       draftTimerRef.current = null;
-      localStorage.setItem(
-        DRAFT_PREFIX + lastDraftKeyRef.current,
-        target.value,
-      );
-    }, 300);
+    }
   }, []);
 
-  // 草稿恢复：draftKey 变化时先落盘旧 key 的当前内容，再恢复新 key 的草稿。
+  const flushDraft = useCallback(
+    (key: string) => {
+      clearDraftTimer();
+      const composer = composerRef.current;
+      saveComposerDraft(
+        key,
+        composer && !composer.isEmpty() ? composer.getState() : null,
+      );
+      localStorage.removeItem(LEGACY_DRAFT_PREFIX + key);
+    },
+    [clearDraftTimer],
+  );
+
+  // handleDocChange 由富文本输入框在每次文档变化时调用：
+  // 更新可发送状态，并防抖保存编辑器状态（不是渲染文本）。
+  const handleDocChange = useCallback(
+    (text: string, items: ComposerItem[]) => {
+      setHasContent(text.trim().length > 0 || items.length > 0);
+      clearDraftTimer();
+      draftTimerRef.current = setTimeout(() => {
+        draftTimerRef.current = null;
+        const composer = composerRef.current;
+        saveComposerDraft(
+          lastDraftKeyRef.current,
+          composer && !composer.isEmpty() ? composer.getState() : null,
+        );
+      }, 300);
+    },
+    [clearDraftTimer],
+  );
+
+  const submit = useCallback(() => {
+    if (removingRef.current) return;
+    const composer = composerRef.current;
+    if (!composer) return;
+    const doc = composer.getDoc();
+    const content = doc.text.trim();
+    const items = doc.items;
+    const sentImages = imagesRef.current;
+    if (!content && items.length === 0 && sentImages.length === 0) return;
+
+    const snapshot = composer.getState();
+    const scope = lastDraftKeyRef.current;
+    saveImages(scope, []);
+    clearDraftTimer();
+    localStorage.removeItem(COMPOSER_PREFIX + scope);
+    localStorage.removeItem(LEGACY_DRAFT_PREFIX + scope);
+    composer.clear();
+    composer.focus();
+    setHasContent(false);
+
+    const restore = (sessionId: string) => {
+      const target = sessionId || scope;
+      const isCurrent = lastDraftKeyRef.current === target;
+      const currentDoc = isCurrent ? composerRef.current?.getDoc() : undefined;
+      const currentImages = isCurrent
+        ? imagesRef.current
+        : loadImageDraft(target);
+      if (
+        (currentDoc?.text.trim() ?? "") !== "" ||
+        (currentDoc?.items.length ?? 0) > 0 ||
+        currentImages.length > 0
+      ) {
+        return;
+      }
+      saveComposerDraft(target, snapshot);
+      saveImages(target, sentImages);
+      if (isCurrent && composerRef.current) {
+        composerRef.current.setDocFromState(snapshot);
+        setHasContent(content !== "" || items.length > 0);
+      }
+    };
+
+    void onSend(content, sentImages, items)
+      .then((result) => {
+        if (!result.messageSaved) restore(result.sessionId);
+      })
+      .catch((err) => {
+        toastError(toErrorMessage(err, t("chat.chatError")));
+      });
+  }, [clearDraftTimer, onSend, saveImages, t]);
+
+  // 草稿恢复：draftKey 变化时先 flush 旧 key，再恢复新 key。
   useEffect(() => {
     const key = draftKey;
     const prevKey = lastDraftKeyRef.current;
     lastDraftKeyRef.current = key;
 
-    if (draftTimerRef.current) {
-      clearTimeout(draftTimerRef.current);
-      draftTimerRef.current = null;
-    }
-
-    const textarea = textareaRef.current;
     if (prevKey && prevKey !== key) {
-      const current = textarea?.value ?? "";
-      if (current) localStorage.setItem(DRAFT_PREFIX + prevKey, current);
-      else localStorage.removeItem(DRAFT_PREFIX + prevKey);
+      flushDraft(prevKey);
+    } else {
+      clearDraftTimer();
     }
 
-    const saved = localStorage.getItem(DRAFT_PREFIX + key);
     const savedImages = loadImageDraft(key);
     imagesRef.current = savedImages;
     setImages(savedImages);
-    if (textarea) {
-      textarea.value = saved ?? "";
-      textarea.style.height = "auto";
-      textarea.style.height = Math.min(textarea.scrollHeight, 180) + "px";
-      setHasContent((saved ?? "").trim().length > 0);
-    }
-  }, [draftKey]);
 
-  // 草稿兜底：关窗前 flush 一次；卸载时清掉待写入 timer。
+    const composer = composerRef.current;
+    if (!composer) return;
+    const saved = loadComposerDraft(key);
+    if (saved) {
+      composer.setDocFromState(saved.state);
+    } else {
+      const legacy = localStorage.getItem(LEGACY_DRAFT_PREFIX + key);
+      composer.setDocFromText(legacy ?? "");
+      if (legacy !== null) localStorage.removeItem(LEGACY_DRAFT_PREFIX + key);
+    }
+  }, [draftKey, clearDraftTimer, flushDraft]);
+
+  // 关窗前 flush 当前编辑器状态；卸载时清理定时器。
   useEffect(() => {
     const flush = () => {
-      if (draftTimerRef.current) {
-        clearTimeout(draftTimerRef.current);
-        draftTimerRef.current = null;
-      }
-      const textarea = textareaRef.current;
-      if (textarea?.value) {
-        localStorage.setItem(
-          DRAFT_PREFIX + lastDraftKeyRef.current,
-          textarea.value,
-        );
-      }
+      const composer = composerRef.current;
+      saveComposerDraft(
+        lastDraftKeyRef.current,
+        composer && !composer.isEmpty() ? composer.getState() : null,
+      );
     };
     window.addEventListener("beforeunload", flush);
     return () => {
       window.removeEventListener("beforeunload", flush);
-      if (draftTimerRef.current) {
-        clearTimeout(draftTimerRef.current);
-        draftTimerRef.current = null;
-      }
+      clearDraftTimer();
     };
-  }, []);
+  }, [clearDraftTimer]);
 
   return {
-    textareaRef,
+    composerRef,
     hasContent,
     setHasContent,
     images,
@@ -278,7 +323,7 @@ export default function useChatInputDraft({
     updateImages,
     importImages,
     removeImage,
-    updateText,
+    handleDocChange,
     submit,
   };
 }

@@ -121,6 +121,10 @@ export const settingsKeys = {
   all: ["settings"] as const,
 };
 
+export const storageKeys = {
+  all: ["storage-stats"] as const,
+};
+
 export const mcpServerKeys = {
   all: ["mcp-server"] as const,
 };

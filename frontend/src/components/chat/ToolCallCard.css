@@ -1,32 +1,36 @@
 .tool-card {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--card);
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease;
+    background var(--dur-2) var(--ease-std),
+    border-color var(--dur-2) var(--ease-std);
   font-size: 0.75rem;
   max-width: 85%;
 }
 
-.tool-card.executing {
-  border-left: 3px solid var(--tool-blue-border);
-  background: var(--tool-blue);
-}
+/* 只有待审批才给卡片着色：这是唯一需要用户动手的状态。
+   其余状态（执行中 / 完成 / 失败 / 中断）一律中性底，状态由胶囊和图标表达，
+   避免聊天流里出现一排不同颜色的色块。 */
 .tool-card.awaiting-approval {
-  border-left: 3px solid var(--tool-amber-border);
+  border-color: color-mix(
+    in oklab,
+    var(--tool-amber-border) 42%,
+    transparent
+  );
   background: var(--tool-amber);
 }
+/* 失败只加一圈淡红细边，不铺底色：滚动长对话时能一眼扫到，又不至于和待审批一样重。 */
+.tool-card.failed {
+  border-color: color-mix(in oklab, var(--tool-red-border) 42%, transparent);
+}
 .tool-card.completed {
-  border-left: 3px solid var(--tool-green-border);
-  background: var(--tool-green);
   opacity: 0.85;
 }
-.tool-card.failed {
-  border-left: 3px solid var(--tool-red-border);
-  background: var(--tool-red);
-}
+/* 中断用虚线边区分：和完成同样是弱化态，但语义相反（没跑完）。
+   虚线是"未完成"的通用视觉语言，不占颜色，也不会和失败的红边混淆。 */
 .tool-card.incomplete {
-  border-left: 3px solid var(--border);
-  background: color-mix(in oklab, var(--muted) 45%, transparent);
+  border-style: dashed;
   opacity: 0.85;
 }
 
@@ -154,7 +158,7 @@
   max-width: 360px;
   max-height: 200px;
   overflow-y: auto;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+  box-shadow: var(--elevation-3);
 }
 
 /* ── Result body (delete_record 完成态具体内容) ── */
@@ -223,7 +227,7 @@
   font-size: 0.72rem;
   font-weight: 500;
   border: none;
-  transition: background 0.15s ease;
+  transition: background var(--dur-1) var(--ease-std);
   cursor: pointer;
 }
 

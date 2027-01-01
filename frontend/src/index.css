@@ -3,186 +3,67 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource/noto-sans-sc/chinese-simplified-400.css";
+@import "@fontsource/noto-sans-sc/chinese-simplified-500.css";
+@import "@fontsource/noto-sans-sc/chinese-simplified-600.css";
+@import "@fontsource/noto-serif-sc/chinese-simplified-400.css";
+@import "@fontsource/noto-serif-sc/chinese-simplified-600.css";
+@import "./styles/theme-classic.css";
+@import "./styles/theme-paper.css";
 
 @custom-variant dark (&:is([data-theme="dark"] *));
 
-/* ── 非主题变量 ──────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────
+   主题模型：两个正交维度
+     data-theme   = light | dark        明暗
+     data-palette = classic | paper     配色
+   本文件只放与配色无关的结构 token 与全局映射；
+   调色变量按配色拆到 ./styles/theme-*.css，每个文件含浅色与深色两块。
+   层叠关系：classic 的 :root 与 [data-theme="dark"] 是所有配色的兜底，
+   paper 只覆盖真正需要变化的颜色，未覆盖的（如存储分类色）继承兜底值。
+   ───────────────────────────────────────────────────────────── */
 
 :root {
+  /* 结构 token：全局唯一，不随配色变 */
   --radius: 0.625rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "PingFang SC",
-    "Microsoft YaHei",
-    "Noto Sans CJK SC",
-    sans-serif;
+  --radius-ctl: calc(var(--radius) * 0.6); /* 6px  控件 */
+  --radius-card: var(--radius); /* 10px 卡片 */
+  --radius-pop: calc(var(--radius) * 1.4); /* 14px 浮层 */
+
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* 阴影三级：只随明暗变，不随配色变（深浅两套都在下面按 data-theme 覆盖）。
+     浅色用暖调多层阴影；深色必须带一层 inset 内高光，否则浮层与深底糊成一片。 */
+  --elevation-1:
+    0 1px 2px oklch(0.35 0.03 80 / 0.05), 0 1px 3px oklch(0.35 0.03 80 / 0.04);
+  --elevation-2:
+    0 1px 2px oklch(0.35 0.03 80 / 0.06), 0 8px 24px oklch(0.35 0.03 80 / 0.13);
+  --elevation-3:
+    0 2px 6px oklch(0.35 0.03 80 / 0.07), 0 14px 40px oklch(0.35 0.03 80 / 0.12);
+
+  font-family: var(--font-sans);
   color: var(--foreground);
   background: var(--background);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ── 浅色主题 ────────────────────────────────────────────── */
-
-:root,
-[data-theme="light"] {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.546 0.245 262.881);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --tag-blue: oklch(0.97 0.02 240);
-  --tag-blue-foreground: oklch(0.52 0.18 255);
-  --tag-green: oklch(0.97 0.03 155);
-  --tag-green-foreground: oklch(0.52 0.18 145);
-  --tag-amber: oklch(0.97 0.03 85);
-  --tag-amber-foreground: oklch(0.55 0.18 80);
-  --tag-rose: oklch(0.97 0.02 10);
-  --tag-rose-foreground: oklch(0.5 0.2 15);
-  --tag-teal: oklch(0.97 0.02 175);
-  --tag-teal-foreground: oklch(0.45 0.15 175);
-  --tag-purple: oklch(0.97 0.02 280);
-  --tag-purple-foreground: oklch(0.5 0.2 280);
-  --tool-blue: oklch(0.97 0.01 250);
-  --tool-blue-border: oklch(0.62 0.19 250);
-  --tool-amber: oklch(0.98 0.02 85);
-  --tool-amber-border: oklch(0.7 0.15 80);
-  --tool-green: oklch(0.97 0.02 155);
-  --tool-green-border: oklch(0.5 0.15 155);
-  --tool-red: oklch(0.97 0.01 27);
-  --tool-red-border: oklch(0.58 0.22 27);
-  --danger-bg: oklch(0.97 0.015 15);
-  --danger-border: oklch(0.88 0.06 18);
-  --bubble-user: oklch(0.546 0.245 262.881);
-  --bubble-user-foreground: oklch(0.985 0 0);
-  --action-extract: oklch(0.62 0.18 80);
-  --action-extract-foreground: oklch(0.985 0 0);
-  --action-save: oklch(0.48 0.14 155);
-  --action-save-foreground: oklch(0.985 0 0);
-  --success: oklch(0.97 0.03 155);
-  --success-foreground: oklch(0.52 0.18 145);
-  --success-border: oklch(0.88 0.06 155);
-  --status-warning: oklch(0.75 0.15 80);
-  --status-ok: oklch(0.7 0.18 155);
-  --warning: oklch(0.97 0.05 80);
-  --warning-foreground: oklch(0.45 0.15 60);
-  --warning-border: oklch(0.88 0.08 80);
-  --contribution-0: oklch(0.96 0.005 0);
-  --contribution-1: oklch(0.85 0.12 155);
-  --contribution-2: oklch(0.7 0.18 155);
-  --contribution-3: oklch(0.58 0.2 155);
-  --contribution-4: oklch(0.45 0.2 155);
-}
-
-/* ── 深色主题 ────────────────────────────────────────────── */
-
-[data-theme="dark"] {
-  --background: oklch(0.157 0.012 258);
-  --foreground: oklch(0.88 0.003 255);
-  --card: oklch(0.192 0.012 258);
-  --card-foreground: oklch(0.88 0.003 255);
-  --popover: oklch(0.218 0.012 258);
-  --popover-foreground: oklch(0.88 0.003 255);
-  --primary: oklch(0.65 0.15 255);
-  --primary-foreground: oklch(0.15 0.02 255);
-  --secondary: oklch(0.23 0.012 258);
-  --secondary-foreground: oklch(0.94 0.003 255);
-  --muted: oklch(0.23 0.012 258);
-  --muted-foreground: oklch(0.65 0.008 255);
-  --accent: oklch(0.23 0.012 258);
-  --accent-foreground: oklch(0.94 0.003 255);
-  --destructive: oklch(0.55 0.18 22);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.32 0.012 255);
-  --input: oklch(0.28 0.012 258);
-  --ring: oklch(0.65 0.15 255);
-  --chart-1: oklch(0.65 0.15 255);
-  --chart-2: oklch(0.55 0.15 180);
-  --chart-3: oklch(0.6 0.18 80);
-  --chart-4: oklch(0.55 0.2 40);
-  --chart-5: oklch(0.5 0.15 320);
-  --sidebar: oklch(0.17 0.012 258);
-  --sidebar-foreground: oklch(0.92 0.003 255);
-  --sidebar-primary: oklch(0.65 0.15 255);
-  --sidebar-primary-foreground: oklch(0.15 0.02 255);
-  --sidebar-accent: oklch(0.22 0.012 258);
-  --sidebar-accent-foreground: oklch(0.92 0.003 255);
-  --sidebar-border: oklch(0.28 0.012 258);
-  --sidebar-ring: oklch(0.65 0.15 255);
-  --tag-blue: oklch(0.58 0.15 255 / 0.15);
-  --tag-blue-foreground: oklch(0.72 0.15 255);
-  --tag-green: oklch(0.58 0.16 145 / 0.15);
-  --tag-green-foreground: oklch(0.72 0.15 145);
-  --tag-amber: oklch(0.62 0.18 80 / 0.15);
-  --tag-amber-foreground: oklch(0.78 0.16 80);
-  --tag-rose: oklch(0.5 0.18 15 / 0.15);
-  --tag-rose-foreground: oklch(0.7 0.15 15);
-  --tag-teal: oklch(0.55 0.12 175 / 0.15);
-  --tag-teal-foreground: oklch(0.72 0.1 175);
-  --tag-purple: oklch(0.55 0.18 280 / 0.15);
-  --tag-purple-foreground: oklch(0.72 0.15 280);
-  --tool-blue: oklch(0.58 0.15 255 / 0.1);
-  --tool-blue-border: oklch(0.65 0.15 255);
-  --tool-amber: oklch(0.62 0.18 80 / 0.1);
-  --tool-amber-border: oklch(0.7 0.15 80);
-  --tool-green: oklch(0.58 0.16 145 / 0.1);
-  --tool-green-border: oklch(0.55 0.15 145);
-  --tool-red: oklch(0.5 0.18 15 / 0.1);
-  --tool-red-border: oklch(0.55 0.18 22);
-  --danger-bg: oklch(0.48 0.18 15 / 0.12);
-  --danger-border: oklch(0.5 0.18 15 / 0.25);
-  --bubble-user: oklch(0.546 0.245 262.881 / 0.2);
-  --bubble-user-foreground: var(--foreground);
-  --action-extract: oklch(0.42 0.12 80);
-  --action-extract-foreground: oklch(0.95 0.02 90);
-  --action-save: oklch(0.34 0.09 155);
-  --action-save-foreground: oklch(0.95 0.02 150);
-  --success: oklch(0.58 0.16 145 / 0.15);
-  --success-foreground: oklch(0.72 0.15 145);
-  --success-border: oklch(0.5 0.1 145 / 0.25);
-  --status-warning: oklch(0.78 0.14 80);
-  --status-ok: oklch(0.65 0.15 155);
-  --warning: oklch(0.58 0.15 80 / 0.15);
-  --warning-foreground: oklch(0.78 0.14 80);
-  --warning-border: oklch(0.5 0.12 80 / 0.25);
-  --contribution-0: oklch(0.28 0.01 155);
-  --contribution-1: oklch(0.32 0.1 155);
-  --contribution-2: oklch(0.42 0.15 155);
-  --contribution-3: oklch(0.52 0.18 155);
-  --contribution-4: oklch(0.65 0.22 155);
-}
-
 * {
   border-color: var(--border);
+}
+
+/* 深色下阴影几乎不可见，靠一层内高光把浮层与背景分开 */
+[data-theme="dark"] {
+  --elevation-1:
+    inset 0 1px 0 oklch(1 0 0 / 0.03), 0 1px 2px oklch(0 0 0 / 0.45);
+  --elevation-2:
+    inset 0 1px 0 oklch(1 0 0 / 0.035), 0 4px 14px oklch(0 0 0 / 0.5);
+  --elevation-3:
+    inset 0 1px 0 oklch(1 0 0 / 0.04), 0 12px 36px oklch(0 0 0 / 0.6);
 }
 
 body {
@@ -202,8 +83,11 @@ body {
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans:
-    "Geist Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
-    "WenQuanYi Micro Hei", sans-serif;
+    "Geist Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei",
+    "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif;
+  --font-serif:
+    "Noto Serif SC", "Songti SC", "Noto Serif CJK SC", "SimSun", Georgia,
+    serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -253,20 +137,28 @@ body {
   --color-danger-border: var(--danger-border);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-2: var(--primary-soft-2);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) * 0.6);
@@ -276,6 +168,9 @@ body {
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --shadow-card: var(--elevation-1);
+  --shadow-paper: var(--elevation-2);
+  --shadow-pop: var(--elevation-3);
 }
 
 @layer base {
@@ -302,17 +197,17 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--border-strong);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
+  background: var(--subtle-foreground);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 /* 防止滚动链式传递的通用工具类 */

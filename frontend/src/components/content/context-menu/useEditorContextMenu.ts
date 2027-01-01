@@ -28,11 +28,16 @@ function shortcut(key: string): string {
 
 // 自定义编辑器右键菜单：接管 Monaco 的右键事件和 Ctrl+C/Ctrl+X，剪贴板读写
 // 走 Wails 原生通道，不依赖 webview 对 execCommand/copy 事件的支持。
-export function useEditorContextMenu() {
+export function useEditorContextMenu(options?: { onQuote?: () => void }) {
   const { t } = useTranslation();
   const editorRef = useRef<EditorInstance | null>(null);
   const disposablesRef = useRef<Disposable[]>([]);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  // 回调存 ref：菜单项在右键时才构建，避免 attach 闭包捕获首次渲染的旧回调。
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
 
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -170,6 +175,16 @@ export function useEditorContextMenu() {
         shortcut: shortcut("V"),
         onSelect: () => void pasteSelection(),
       },
+      ...(optionsRef.current?.onQuote
+        ? [
+            {
+              id: "addToChat",
+              label: t("content.contextMenu.addToChat"),
+              disabled: !hasSelection,
+              onSelect: () => optionsRef.current?.onQuote?.(),
+            },
+          ]
+        : []),
       {
         id: "selectAll",
         label: t("content.contextMenu.selectAll"),

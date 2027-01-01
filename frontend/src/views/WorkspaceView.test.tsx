@@ -105,6 +105,7 @@ vi.mock("@/components/annual-report/AnnualReportView", () => ({
 
 vi.mock("@/stores/useThemeStore", () => ({
   useThemeStore: () => ({ theme: "light", toggle: vi.fn() }),
+  resolveTheme: () => "light" as const,
 }));
 
 vi.mock("@/hooks/useLayoutState", () => ({

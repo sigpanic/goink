@@ -13,6 +13,7 @@ Goink 是一个 [Wails v2](https://wails.io) 桌面应用，需要在 Windows、
 | ONNX Runtime | 捆绑自带动态库 | 体积 ~15MB，值得打包 |
 | ONNX 模型 | 运行时从 HF 镜像下载 | ~400MB，太大不放进安装包 |
 | 安装包 | NSIS (Win) / AppImage (Linux) / DMG (macOS) | 各自平台标准格式 |
+| Windows 便携包 | 额外产出扁平 ZIP，解压覆盖即更新 | 不写注册表、不需要管理员权限，支持把整个目录放进云盘同步目录跨设备使用 |
 | 数据目录 | 不依赖 config.json | Windows=exe同目录，其他=~/Goink/ |
 
 ### 目录结构
@@ -37,7 +38,8 @@ Goink 是一个 [Wails v2](https://wails.io) 桌面应用，需要在 Windows、
 │   ├── download-git.sh            ← 按平台获取 Git
 │   └── download-onnx.sh           ← 按平台下载 ONNX Runtime
 ├── build/package/
-│   ├── windows/installer.nsi      ← NSIS 安装脚本
+│   ├── windows/setup.iss          ← Inno Setup 安装脚本
+│   ├── windows/build-zip.sh       ← Windows 便携 ZIP 打包
 │   ├── linux/build-appimage.sh    ← AppImage 构建
 │   └── macos/build-dmg.sh         ← DMG 构建
 ├── .github/workflows/release.yml  ← CI 流水线
@@ -77,6 +79,7 @@ make deps              # 下载 Git + ONNX Runtime 到 build/runtime/（幂等�
 make build             # deps + frontend + wails build
 make package           # 按当前平台打包
 make package-linux     # 指定 Linux AppImage
+make package-windows-zip  # Windows 便携 ZIP（需在 Git Bash 下执行）
 ```
 
 ### CI
@@ -93,7 +96,7 @@ make package-linux     # 指定 Linux AppImage
     2. 安装 sqlite3 头文件 (CGo 需要，Windows 无系统头文件)
     3. 下载 MinGit + ONNX DLL
     4. npm build + wails build
-    5. choco install nsis → makensis 打包
+    5. choco install innosetup → iscc 打包安装器；build-zip.sh 打包便携 ZIP
     6. sha256sum → upload-artifact
 
   build-linux (ubuntu-latest):

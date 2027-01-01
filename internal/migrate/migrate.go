@@ -63,7 +63,10 @@ func Run(db *gorm.DB, log *slog.Logger) error {
 		case engine.PlanRun:
 			log.Info("执行迁移", "migration", migration.Name, "description", migration.Description)
 			if err := engine.RunSteps(db, log, migration.Name, migration.DatabaseSteps()); err != nil {
-				return err
+				if !migration.NonFatal {
+					return err
+				}
+				log.Error("迁移步骤失败，继续启动", "migration", migration.Name, "error", err)
 			}
 		}
 	}
@@ -80,7 +83,10 @@ func Run(db *gorm.DB, log *slog.Logger) error {
 	log.Info("数据库迁移完成", "tables", len(models))
 	for _, migration := range engine.Registry {
 		if err := engine.RunSteps(db, log, migration.Name, migration.PostDBMigrationSteps); err != nil {
-			return err
+			if !migration.NonFatal {
+				return err
+			}
+			log.Error("迁移步骤失败，继续启动", "migration", migration.Name, "error", err)
 		}
 	}
 	return nil

@@ -20,12 +20,39 @@ var builtin = adapter.ProviderMap{
 		// Argon 的窗口为输入输出合计，输出上限取当前前台调用的 64K，不启用 long decode。
 		Models: []adapter.ModelInfo{
 			{
-				ID:               "gemini-4-argon",
-				Name:             "Gemini 4 Argon",
+				ID:               "gemini-4-carbon",
+				Name:             "Gemini 4 Carbon",
+				ContextWindow:    1_048_576,
+				MaxOutputTokens:  32_768,
+				SupportsThinking: true,
+				ReasoningLevels:  []string{"medium", "low", "high"},
+				SupportsVision:   true,
+			},
+			{
+				ID:               "gemini-4-neon",
+				Name:             "Gemini 4 Neon",
 				ContextWindow:    1_048_576,
 				MaxOutputTokens:  65_536,
 				SupportsThinking: true,
-				ReasoningLevels:  []string{"medium", "low", "high"},
+				ReasoningLevels:  []string{"high", "low", "medium", "xhigh"},
+				SupportsVision:   true,
+			},
+			{
+				ID:               "gemini-helium",
+				Name:             "Gemini Helium",
+				ContextWindow:    1_048_576,
+				MaxOutputTokens:  65_536,
+				SupportsThinking: true,
+				ReasoningLevels:  []string{"high", "minimal", "low", "medium", "xhigh"},
+				SupportsVision:   true,
+			},
+			{
+				ID:               "gemini-4-hydrogen",
+				Name:             "Gemini 4 Hydrogen",
+				ContextWindow:    1_048_576,
+				MaxOutputTokens:  65_536,
+				SupportsThinking: true,
+				ReasoningLevels:  []string{"high", "low", "medium", "xhigh"},
 				SupportsVision:   true,
 			},
 			{

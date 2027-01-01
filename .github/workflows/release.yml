@@ -46,7 +46,10 @@ jobs:
         shell: bash
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/sqlite-amalgamation.zip" "https://www.sqlite.org/2023/sqlite-amalgamation-3440000.zip"
-          unzip -qjo "$RUNNER_TEMP/sqlite-amalgamation.zip" -d "$RUNNER_TEMP/sqlite"
+          # Git for Windows 2.56.1.windows.2 起 Git Bash 不再提供 unzip，改用 Windows 自带 bsdtar；
+          # --strip-components 1 保持原 unzip -j 的摊平语义，否则头文件会落在 sqlite-amalgamation-*/ 子目录里
+          mkdir -p "$RUNNER_TEMP/sqlite"
+          /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/sqlite-amalgamation.zip" -C "$RUNNER_TEMP/sqlite" --strip-components 1
           echo "CGO_CFLAGS=${CGO_CFLAGS} -I${RUNNER_TEMP}/sqlite" >> $GITHUB_ENV
 
       - name: Download runtime deps
@@ -93,6 +96,13 @@ jobs:
           export VERSION_INFO
           iscc build/package/windows/setup.iss
 
+      - name: Package (portable ZIP)
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9] ]]; then VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"; fi
+          bash build/package/windows/build-zip.sh "$VERSION"
+
       - name: Smoke test (Windows)
         shell: bash
         run: |
@@ -117,6 +127,20 @@ jobs:
             ls "build/runtime/$dll" 2>/dev/null || { echo "::error::$dll 缺失（VC++ Runtime 未捆绑）"; exit 1; }
           done
           echo "VC++ Runtime DLL 齐全"
+
+          echo "=== 6. 便携 ZIP 结构检查 ==="
+          ZIP=$(ls build/dist/*-portable.zip 2>/dev/null | head -1)
+          [ -n "$ZIP" ] || { echo "::error::build/dist/ 下未找到便携 ZIP"; exit 1; }
+          ls -lh "$ZIP"
+          # /c/Windows/System32/tar.exe 是 bsdtar，可直接列 zip 内容
+          ZIP_LIST=$(/c/Windows/System32/tar.exe -tf "$ZIP")
+          # 根目录必须扁平：用户要把 ZIP 解压到已有的 Goink 目录覆盖同名文件，套一层目录就覆盖不到
+          echo "$ZIP_LIST" | grep -qx "goink.exe" || { echo "::error::ZIP 根目录缺少 goink.exe（不是扁平结构）"; exit 1; }
+          echo "$ZIP_LIST" | grep -qx "vcruntime140.dll" || { echo "::error::ZIP 根目录缺少 vcruntime140.dll（onnxruntime 依赖解析会失败）"; exit 1; }
+          echo "$ZIP_LIST" | grep -qx "runtime/onnxruntime.dll" || { echo "::error::ZIP 内缺少 runtime/onnxruntime.dll"; exit 1; }
+          echo "$ZIP_LIST" | grep -qx "runtime/models/model.onnx" || { echo "::error::ZIP 内缺少 runtime/models/model.onnx"; exit 1; }
+          echo "$ZIP_LIST" | grep -qE "^runtime/git/(mingw64/)?bin/git\.exe$" || { echo "::error::ZIP 内缺少 MinGit 二进制"; exit 1; }
+          echo "便携 ZIP 结构检查通过"
 
           echo "All Windows smoke tests passed"
 
@@ -315,7 +339,7 @@ jobs:
           cp windows/* dist/ 2>/dev/null || true
           cp linux/* dist/ 2>/dev/null || true
           cp macos/* dist/ 2>/dev/null || true
-          cd dist && shopt -s nullglob && sha256sum *.{exe,AppImage,dmg} > sha256sums.txt
+          cd dist && shopt -s nullglob && sha256sum *.{exe,AppImage,dmg,zip} > sha256sums.txt
 
       - name: Upload Release Assets
         uses: softprops/action-gh-release@v2

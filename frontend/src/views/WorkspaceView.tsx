@@ -37,10 +37,18 @@ import ExtractWorkspaceView from "@/components/extract/ExtractWorkspaceView";
 import UpdateDialog from "@/components/update/UpdateDialog";
 import ErrorBoundary from "@/components/shared/ErrorBoundary";
 import { GetPlatform, ApproveTool } from "@/lib/wailsjs/go/app/App";
-import { Settings, User, HelpCircle, Moon, Sun } from "lucide-react";
+import {
+  Settings,
+  User,
+  HelpCircle,
+  Moon,
+  Sun,
+  Monitor,
+  ChevronRight,
+} from "lucide-react";
 import { WindowToggleMaximise } from "@/lib/wailsjs/runtime/runtime";
 import Logo from "@/components/Logo";
-import { useThemeStore, type Theme } from "@/stores/useThemeStore";
+import { useThemeStore, type ThemePreference } from "@/stores/useThemeStore";
 import { useLayoutState } from "@/hooks/useLayoutState";
 import { useWindowState } from "@/hooks/useWindowState";
 import { useImportNovel } from "@/hooks/useImportNovel";
@@ -48,6 +56,7 @@ import type { PanelId, SidebarPanelId } from "@/types/panel";
 import { usePanelStore } from "@/stores/usePanelStore";
 import { useFocusStore } from "@/stores/useFocusStore";
 import { useEditorStore } from "@/stores/useEditorStore";
+import { useEditorTabsStore } from "@/components/content/useEditorTabsStore";
 import { useGitStore } from "@/components/git/useGitStore";
 import { useNovels } from "@/components/novel/useNovels";
 import { useNovelStore } from "@/components/novel/useNovelStore";
@@ -63,9 +72,11 @@ import { useAIFileCacheInvalidation } from "./workspace/useAIFileCacheInvalidati
 import { useCreativeActivity } from "./workspace/useCreativeActivity";
 import { useEditorTabTitles } from "@/components/content/useEditorTabTitles";
 
-const THEME_ICON: Record<Theme, React.ReactNode> = {
-  light: <Moon className="w-5 h-5" />,
-  dark: <Sun className="w-5 h-5" />,
+// 图标表示当前状态：浅色显示太阳、深色显示月亮、跟随系统显示显示器。
+const THEME_ICON: Record<ThemePreference, React.ReactNode> = {
+  light: <Sun className="w-5 h-5" />,
+  dark: <Moon className="w-5 h-5" />,
+  auto: <Monitor className="w-5 h-5" />,
 };
 
 // 走 ContentPanel 的面板（activePanel 路由层）。ContentPanel 内部通过 tab 机制
@@ -83,9 +94,10 @@ export default function WorkspaceView({
 }: Props) {
   useCreativeActivity();
   const { t } = useTranslation();
-  const THEME_LABEL: Record<Theme, string> = {
-    light: t("workspace.darkMode"),
-    dark: t("workspace.lightMode"),
+  const THEME_LABEL: Record<ThemePreference, string> = {
+    light: t("workspace.themeLight"),
+    dark: t("workspace.themeDark"),
+    auto: t("workspace.themeAuto"),
   };
   const contentRef = useRef<ContentPanelHandle>(null);
   const initialNovelReported = useRef(false);
@@ -105,6 +117,12 @@ export default function WorkspaceView({
   // —— SidePanel 通过 onExportNovel 触发开 dialog，setter 引用稳定不引发重渲染。
   const activeNovelId = useNovelStore((s) => s.activeNovelId);
   useEditorTabTitles(activeNovelId);
+  // 顶栏面包屑第二级：当前激活标签的标题；没有打开文件时为 null，只显示书名。
+  const activeTabTitle = useEditorTabsStore((s) => {
+    const entry = s.byNovel[String(activeNovelId)];
+    if (!entry) return null;
+    return entry.tabs.find((tab) => tab.id === entry.activeTabId)?.title ?? null;
+  });
   const setActiveNovelId = useNovelStore((s) => s.setActiveNovelId);
   const setExportNovelId = useNovelStore((s) => s.setExportNovelId);
   // 3.7: switchNovel action（set activeNovelId + SetActiveNovel 后端）。
@@ -377,19 +395,29 @@ export default function WorkspaceView({
     <>
       <div className="h-screen flex flex-col overflow-hidden">
         <header
-          className="h-11 flex items-center border-b bg-sidebar shrink-0 select-none cursor-default"
+          className="h-11 flex items-center bg-sidebar shrink-0 select-none cursor-default border-b border-border-subtle"
           style={{ "--wails-draggable": "drag" } as React.CSSProperties}
           onDoubleClick={() => {
             WindowToggleMaximise();
             setIsMaximised((prev) => !prev);
           }}
         >
-          <Logo className="h-7 w-7 ml-3" />
-          <span className="text-sm font-medium pl-2 flex-1">
-            {activeNovel?.title ?? "Goink"}
-          </span>
+          <Logo className="h-7 w-7 ml-3 shrink-0" />
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 pl-2.5 text-[13px]">
+            <span className="truncate font-medium text-foreground">
+              {activeNovel?.title ?? "Goink"}
+            </span>
+            {activeTabTitle && (
+              <>
+                <ChevronRight className="w-3 h-3 shrink-0 text-subtle-foreground" />
+                <span className="truncate text-muted-foreground">
+                  {activeTabTitle}
+                </span>
+              </>
+            )}
+          </div>
           <div
-            className="flex items-center h-full"
+            className="flex items-center h-full gap-0.5 pr-1"
             style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}
           >
             <GitHubLink />
@@ -398,28 +426,32 @@ export default function WorkspaceView({
                 setSidebarClosed(true);
                 setActivePanel("profile");
               }}
-              className={`text-muted-foreground hover:text-foreground transition-colors cursor-pointer w-8 h-8 flex items-center justify-center ml-2 ${activePanel === "profile" ? "text-foreground" : ""}`}
+              className={`w-8 h-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ml-1.5 ${
+                activePanel === "profile"
+                  ? "text-foreground bg-hover"
+                  : "text-muted-foreground hover:text-foreground hover:bg-hover"
+              }`}
               title={t("workspace.profile")}
             >
               <User className="w-5 h-5" />
             </button>
             <button
               onClick={() => setShowHelp(true)}
-              className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer w-8 h-8 flex items-center justify-center"
+              className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-hover transition-colors cursor-pointer"
               title={t("workspace.help")}
             >
               <HelpCircle className="w-5 h-5" />
             </button>
             <button
               onClick={toggleTheme}
-              className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer w-8 h-8 flex items-center justify-center"
+              className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-hover transition-colors cursor-pointer"
               title={THEME_LABEL[theme]}
             >
               {THEME_ICON[theme]}
             </button>
             <button
               onClick={() => setShowSettings(true)}
-              className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer w-8 h-8 flex items-center justify-center mr-1"
+              className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-hover transition-colors cursor-pointer"
               title={t("workspace.settings")}
             >
               <Settings className="w-5 h-5" />

@@ -50,7 +50,7 @@ export default function OutlineViewer({ content, positionKey }: Props) {
   return (
     <div
       ref={containerRef}
-      className="overflow-auto h-full p-6"
+      className="overflow-auto h-full py-6"
       onScroll={onScroll}
     >
       <Markdown content={content} />

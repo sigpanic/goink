@@ -302,6 +302,11 @@ function findHardcodedChinese(filePath) {
     // Skip language selector native names (e.g. label: '中文')
     if (/label:\s*['"][\u4e00-\u9fff]/.test(line)) continue
 
+    // 跳过消息正文里的占位协议（如 [引用#1]）。这类文本由 composer 的 Lexical 节点经
+    // getTextContent() 导出，会随消息正文一起持久化并交给模型定位，不是给用户看的
+    // UI 文案，翻译反而会破坏协议；后端 internal/usercontext/quote 负责渲染对应注入块。
+    if (/`\[[\u4e00-\u9fff]+#/.test(line)) continue
+
     // Skip type declaration lines (TypeScript)
     if (trimmed.startsWith('type ') || trimmed.startsWith('interface ') || trimmed.startsWith('declare ')) continue
 

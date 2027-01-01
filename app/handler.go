@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -41,6 +42,7 @@ import (
 	"github.com/sigpanic/goink/internal/storage"
 	"github.com/sigpanic/goink/internal/storyarc"
 	"github.com/sigpanic/goink/internal/style"
+	"github.com/sigpanic/goink/internal/thanks"
 	"github.com/sigpanic/goink/internal/timeline"
 	"github.com/sigpanic/goink/internal/volume"
 	"github.com/sigpanic/goink/internal/writing"
@@ -72,6 +74,8 @@ type App struct {
 	settings   *config.AppSettings
 	settingsMu sync.Mutex // 串行化 settings 的并发读写，见 config.go 的 updateSettings / settingsSnapshot
 	db         *gorm.DB
+	// vectorDB 是独立的向量库；打开失败时为 nil，向量检索回退到主库。
+	vectorDB *sql.DB
 
 	llmClient        *llm.Client
 	agent            *agent.Agent
@@ -95,7 +99,9 @@ type App struct {
 	session        *session.Store
 	skill          *skill.Store
 	// remote 持有远程 skill 市场服务，用于 ListRemoteSkills / GetRemoteSkillContent / InstallRemoteSkill。
-	remote     *remote.Service
+	remote *remote.Service
+	// thanks 持有赞赏名单服务，用于 GetThanksSponsors。
+	thanks     *thanks.Service
 	style      *style.Store
 	timeline   *timeline.Store
 	storyarc   *storyarc.Store
@@ -210,7 +216,15 @@ func (a *App) OnShutdown(shutdownCtx context.Context) {
 		_ = emb.Close()
 	}
 
-	// 4. 关闭数据库（放在最后，确保上述清理中的 DB 操作已完成）
+	// 4. 先关闭向量库，再关闭主库；sqlite-vec 的全局清理在主库 Close 中完成。
+	if a.vectorDB != nil {
+		if err := storage.CloseVectorDB(a.vectorDB); err != nil {
+			a.logger.Error("关闭向量库失败", "err", err)
+		}
+		a.vectorDB = nil
+	}
+
+	// 5. 关闭数据库（放在最后，确保上述清理中的 DB 操作已完成）
 	if a.db != nil {
 		if err := storage.Close(a.db); err != nil {
 			a.logger.Error("关闭数据库失败", "err", err)
@@ -291,16 +305,32 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 	initSucceeded := false
 	defer func() {
 		if !initSucceeded {
+			if a.vectorDB != nil {
+				if closeErr := storage.CloseVectorDB(a.vectorDB); closeErr != nil {
+					a.logger.Warn("关闭失败初始化的向量库连接失败", "err", closeErr)
+				}
+				a.vectorDB = nil
+			}
 			if closeErr := storage.Close(db); closeErr != nil {
 				a.logger.Warn("关闭失败初始化的数据库连接失败", "err", closeErr)
 			}
 		}
 	}()
 
-	// 3. 自动建表
+	// 3. 注册向量分库迁移，再执行全部数据库迁移。
+	registerVectorSplitMigration(a.ctx)
 	if err := migrate.Run(db, a.logger); err != nil {
 		a.logger.Error("数据库迁移失败", "err", err)
 		return fmt.Errorf("数据库迁移失败: %w", err)
+	}
+
+	// 3.5 打开独立向量库；失败时保持 nil，向量检索回退主库。
+	vectorPath := config.VectorDBPath()
+	vectorDB, vectorErr := storage.OpenVectorDB(vectorPath, a.logger)
+	if vectorErr != nil {
+		a.logger.Error("打开独立向量库失败，向量检索回退主库", "path", vectorPath, "err", vectorErr)
+	} else {
+		a.vectorDB = vectorDB
 	}
 
 	a.activity = activity.NewStore(db, a.logger)
@@ -365,6 +395,10 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 		a.remote = remote.NewService(a.skill, a.logger)
 	}
 
+	// 赞赏名单服务不依赖 DB/config，但与其他 service 一样在初始化阶段创建，
+	// 保证 binding 调用时 a.ctx 已就绪。
+	a.thanks = thanks.NewService(a.logger)
+
 	// 7. 初始化 MCP 工具注册表
 	a.registry = mcp_tools.NewRegistry(a.logger)
 	mcp_tools.RegisterAllTools(a.registry)
@@ -398,12 +432,17 @@ func (a *App) initWithConfig(cfg *config.AppConfig) error {
 			a.logger.Error("获取 Embedder 失败，向量检索不可用", "err", err)
 			return
 		}
-		sqlDB, err := a.db.DB()
-		if err != nil {
-			a.logger.Error("获取底层 SQL DB 失败，向量检索不可用", "err", err)
-			return
+		vectorSQL := a.vectorDB
+		if vectorSQL == nil {
+			fallback, dbErr := a.db.DB()
+			if dbErr != nil {
+				a.logger.Error("获取底层 SQL DB 失败，向量检索不可用", "err", dbErr)
+				return
+			}
+			vectorSQL = fallback
+			a.logger.Warn("向量库不可用，向量检索回退主库")
 		}
-		rag.InitVectorStore(sqlDB, emb, a.logger)
+		rag.InitVectorStore(vectorSQL, emb, a.logger)
 		vectorStore := rag.GetVectorStore()
 		a.vectorStore.Store(vectorStore)
 		a.logger.Info("向量存储初始化完成")

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"time"
 
 	sqlite_vec "github.com/asg017/sqlite-vec-go-bindings/cgo"
@@ -42,6 +44,51 @@ func Open(dsn string, log *slog.Logger) (*gorm.DB, error) {
 
 	log.Info("SQLite 已打开", "dsn", dsn)
 	return db, nil
+}
+
+// OpenVectorDB 打开独立的向量库。向量库只由 rag 包使用，不需要 GORM。
+//
+//	dsn: 向量库文件路径，如 "/data/goink-local/<hash>/vectors/novel-vectors.db"
+func OpenVectorDB(dsn string, log *slog.Logger) (*sql.DB, error) {
+	// 主库打开时已经注册过；这里再调用一次，保证单独打开向量库的测试也能用 vec0。
+	sqlite_vec.Auto()
+
+	if dir := filepath.Dir(dsn); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, fmt.Errorf("storage: 创建向量库目录失败: %w", err)
+		}
+	}
+
+	db, err := sql.Open("sqlite3", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("storage: 打开向量库失败: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	db.SetConnMaxLifetime(time.Hour)
+
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("storage: 连接向量库失败: %w", err)
+	}
+	if err := enableWAL(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("storage: 向量库启用 WAL 失败: %w", err)
+	}
+
+	log.Info("向量库已打开", "dsn", dsn)
+	return db, nil
+}
+
+// CloseVectorDB 关闭独立向量库。sqlite-vec 的全局状态由主库的 Close 统一清理。
+func CloseVectorDB(db *sql.DB) error {
+	if db == nil {
+		return nil
+	}
+	if err := db.Close(); err != nil {
+		return fmt.Errorf("storage: 关闭向量库失败: %w", err)
+	}
+	return nil
 }
 
 // enableWAL 开启 WAL 模式，支持一写多读并发。

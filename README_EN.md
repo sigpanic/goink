@@ -194,7 +194,8 @@ Dual-layer sandbox security isolation—regex whitelist only allows legitimate p
 
 Download the installer for your platform from [Releases](https://github.com/sigpanic/goink/releases):
 
-- **Windows** — Run the installer
+- **Windows** — Run the installer (`goink-v*-windows-amd64.exe`)
+- **Windows portable** — Download `goink-v*-windows-amd64-portable.zip` and unzip it to any writable folder, then run it; no registry writes, safe to keep in a synced folder such as Google Drive, and updating is just unzipping over the same folder after quitting Goink
 - **macOS** — Open DMG, drag to Applications
 - **Linux** — Run the AppImage
 
@@ -264,6 +265,9 @@ Goink development relies on several AI services (including subscription costs). 
   </a>
   <a href="https://github.com/NiuToRn" title="NiuToRn">
     <img src="https://avatars.githubusercontent.com/NiuToRn?v=4" width="50" height="50" style="border-radius:50%" alt="NiuToRn" />
+  </a>
+  <a href="https://github.com/g1115j" title="g1115j">
+    <img src="https://avatars.githubusercontent.com/g1115j?v=4" width="50" height="50" style="border-radius:50%" alt="g1115j" />
   </a>
 </p>
 

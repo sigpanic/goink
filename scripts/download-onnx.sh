@@ -54,7 +54,9 @@ download_onnx() {
     echo "解压..."
     rm -rf /tmp/onnx-extract
     if [[ "$file" == *.zip ]]; then
-        unzip -qo "/tmp/${file}" -d /tmp/onnx-extract
+        # zip 分支只在 Windows(MINGW) 走到；Git for Windows 2.56.1.windows.2 起不再提供 unzip，改用系统自带 bsdtar
+        mkdir -p /tmp/onnx-extract
+        /c/Windows/System32/tar.exe -xf "$(cygpath -w "/tmp/${file}")" -C "$(cygpath -w /tmp/onnx-extract)"
     else
         mkdir -p /tmp/onnx-extract
         tar -xzf "/tmp/${file}" -C /tmp/onnx-extract

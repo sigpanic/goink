@@ -1,4 +1,4 @@
-import { useThemeStore } from "@/stores/useThemeStore";
+import { useThemeStore, resolveTheme } from "@/stores/useThemeStore";
 
 const C = {
   light: {
@@ -33,5 +33,5 @@ const C = {
 
 export function useGraphColors() {
   const { theme } = useThemeStore();
-  return C[theme];
+  return C[resolveTheme(theme)];
 }

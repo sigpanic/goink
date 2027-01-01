@@ -56,6 +56,12 @@ func GlobalDBPath() string {
 	return filepath.Join(platform.DataDir(), "novel-agent.db")
 }
 
+// VectorDBPath 返回独立向量库路径。目录由 platform.VectorDir 决定，
+// 默认在机器本地的 goink-local/<hash>/vectors 下。
+func VectorDBPath() string {
+	return filepath.Join(platform.VectorDir(), "novel-vectors.db")
+}
+
 func MCPClientConfigPath() string {
 	dir, _ := configDir()
 	return filepath.Join(dir, "mcp_client_config.enc")
