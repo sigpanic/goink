@@ -265,9 +265,11 @@ export default function ChatInput({
           {t(isRemoving ? "chat.removingImages" : "chat.importingImages")}
         </p>
       )}
+      {/* 输入框用 raised 层浮起，平时无描边；聚焦时补主色细边 + 3px 淡色外环。
+          border 常驻 transparent 是为了聚焦时只换颜色，不引起 1px 布局跳动。 */}
       <div
         ref={boxRef}
-        className="flex items-end gap-2 bg-muted/30 rounded-2xl border px-2 py-2"
+        className="flex items-end gap-2 bg-card rounded-[16px] border border-transparent shadow-card px-2 py-2 transition-[border-color,box-shadow] duration-150 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary-soft"
       >
         <ChatRichInput
           ref={composerRef}
@@ -285,7 +287,7 @@ export default function ChatInput({
             aria-label={t("chat.stopGeneration")}
             onClick={handleStopClick}
             disabled={isCancelling}
-            className="w-[52px] h-[36px] min-w-[52px] flex items-center justify-center rounded-xl bg-destructive text-destructive-foreground shadow-md transition-all hover:bg-destructive/85 disabled:opacity-70 shrink-0"
+            className="w-8 h-8 min-w-8 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-colors duration-150 hover:bg-destructive/85 disabled:opacity-70 shrink-0"
           >
             {isCancelling ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -304,9 +306,9 @@ export default function ChatInput({
               (images.length > 0 && !supportsVision)
             }
             onClick={handleSendClick}
-            className="w-[52px] h-[36px] min-w-[52px] flex items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20 transition-all hover:-translate-y-px hover:shadow-lg hover:shadow-primary/30 disabled:bg-muted disabled:text-muted-foreground/40 disabled:shadow-none disabled:hover:translate-y-0 shrink-0"
+            className="w-8 h-8 min-w-8 flex items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground/40 shrink-0"
           >
-            <ArrowUp className="w-5 h-5" />
+            <ArrowUp className="w-4 h-4" />
           </button>
         )}
       </div>

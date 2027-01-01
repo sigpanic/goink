@@ -139,11 +139,13 @@ export default memo(function MessageBubble({
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
       <div className="group/message min-w-0 max-w-[85%]">
+        {/* 气泡不再用实心主色与描边：用户侧是主色淡底 + 正文色文字，
+            助手侧是 raised 层 + 1 级阴影；朝向角用 4px 圆角点出方向。 */}
         <div
-          className={`space-y-3 rounded-2xl border px-4 py-3 shadow-xs [overflow-wrap:anywhere] ${
+          className={`space-y-3 px-4 py-3 [overflow-wrap:anywhere] ${
             isUser
-              ? "border-bubble-user-foreground/10 bg-bubble-user text-bubble-user-foreground rounded-br-md"
-              : "border-border/30 bg-card text-foreground rounded-bl-md"
+              ? "rounded-[14px_14px_4px_14px] bg-primary-soft-2 text-foreground"
+              : "rounded-[14px_14px_14px_4px] bg-card text-foreground shadow-card"
           }`}
         >
           {floating.length > 0 && (
