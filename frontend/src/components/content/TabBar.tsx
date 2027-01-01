@@ -51,7 +51,7 @@ export default function TabBar({
   return (
     <div
       ref={scrollRef}
-      className="flex items-center bg-muted/30 border-b shrink-0 overflow-x-auto"
+      className="flex items-center gap-1 px-2 py-1.5 shrink-0 overflow-x-auto"
     >
       {tabs.map((tab) => {
         const isActive = tab.id === activeTabId;
@@ -59,20 +59,20 @@ export default function TabBar({
           <div
             key={tab.id}
             ref={isActive ? activeTabRef : undefined}
-            className={`group flex items-center gap-1 px-3 py-1.5 text-xs cursor-pointer border-r shrink-0 transition-colors select-none ${
+            className={`group flex items-center gap-1 h-7 pl-2.5 pr-1.5 rounded-md text-xs cursor-pointer shrink-0 transition-colors select-none ${
               isActive
-                ? "bg-background text-foreground border-t-2 border-t-blue-500 -mt-[1px] hover:bg-primary/5"
-                : "text-muted-foreground hover:bg-primary/15 hover:text-foreground"
+                ? "bg-surface text-foreground shadow-xs"
+                : "text-muted-foreground hover:bg-hover hover:text-foreground"
             } ${tab.type === "diff" ? "italic" : ""}`}
             onClick={() => onSelect(tab.id)}
           >
             <span className="truncate max-w-[160px]">{tab.title}</span>
             <button
               aria-label={`${t("common.close")}: ${tab.title}`}
-              className={`ml-0.5 p-0.5 rounded hover:bg-primary/25 hover:text-primary transition-[opacity,background-color,color] cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${
+              className={`p-0.5 rounded-md hover:bg-hover hover:text-primary transition-opacity cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${
                 isActive
-                  ? "opacity-100"
-                  : "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
+                  ? "opacity-55 hover:opacity-100"
+                  : "opacity-0 pointer-events-none group-hover:opacity-55 group-hover:pointer-events-auto group-focus-within:opacity-55 group-focus-within:pointer-events-auto"
               }`}
               onClick={(e) => {
                 e.stopPropagation();
