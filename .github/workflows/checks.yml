@@ -46,6 +46,11 @@ jobs:
         with:
           node-version: "24"
 
+      # 安装依赖后 npx 会优先使用 node_modules 中锁定版本的 prettier，
+      # 避免像之前那样现场下载最新版导致 CI 与本地格式化结果不一致。
+      - name: Install frontend deps
+        run: cd frontend && npm ci
+
       - name: Prettier
         run: cd frontend && npx prettier --check "src/**/*.{ts,tsx}"
 
